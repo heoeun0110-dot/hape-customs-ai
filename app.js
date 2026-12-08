@@ -103,6 +103,7 @@
   let threeMesh = null;
   let threeAnimId = null;
   let 현재3D도형 = '원기둥';
+  let 현재3D배율 = 0.75; // 모바일 캡처 편의용 기본 크기
   let three드래그중 = false;
   let three이전포인터 = { x: 0, y: 0 };
   let three회전각 = { x: 0.35, y: 0.45 };
@@ -397,7 +398,6 @@
       }
       if (원격방.current_question) {
         삼단계현재문항 = 원격방.current_question;
-        삼단계원격문항반영();
       }
     }
 
@@ -598,6 +598,23 @@
     });
   }
 
+  // 1·2단계 3D 도형 크기 조절 헬퍼 (0.4 ~ 1.5)
+  function three크기적용(새배율) {
+    const 제한배율 = Math.max(0.4, Math.min(1.5, Number(새배율) || 0.75));
+    현재3D배율 = Number(제한배율.toFixed(2));
+    if (threeMesh) {
+      threeMesh.scale.setScalar(현재3D배율);
+    }
+    const 슬라이더 = document.getElementById('슬라이더_3D크기');
+    if (슬라이더 && Number(슬라이더.value) !== 현재3D배율) {
+      슬라이더.value = String(현재3D배율);
+    }
+    const 라벨 = document.getElementById('라벨_3D크기');
+    if (라벨) {
+      라벨.textContent = `${Math.round(현재3D배율 * 100)}%`;
+    }
+  }
+
   function three뷰어초기화및시작() {
     const canvas = document.getElementById('캔버스_3D뷰어');
     if (!canvas || typeof THREE === 'undefined') return;
@@ -680,6 +697,7 @@
     threeMesh.material = three재질생성(도형명);
     threeMesh.rotation.x = three회전각.x;
     threeMesh.rotation.y = three회전각.y;
+    three크기적용(현재3D배율);
   }
 
   function 그림판초기화(전체지우기 = true) {
@@ -1078,30 +1096,41 @@
     }
   }
 
+  // 교실 TV(교사 화면)와 학생 개인 기기 모두에 동일한 3단계 문제 표시
   function 삼단계원격문항반영() {
     if (!삼단계현재문항) return;
     const imgEl = document.getElementById('이미지_3단계문제');
     const 대기El = document.getElementById('안내_3단계이미지대기');
-    imgEl.src = 삼단계현재문항.이미지DataURL;
-    imgEl.classList.remove('hidden');
-    대기El.classList.add('hidden');
+    if (imgEl && 삼단계현재문항.이미지DataURL) {
+      imgEl.src = 삼단계현재문항.이미지DataURL;
+      imgEl.classList.remove('hidden');
+    }
+    if (대기El) {
+      대기El.classList.add('hidden');
+    }
 
-    document.getElementById('배지_3단계문제유형').textContent = `출제 도형: ${삼단계현재문항.출제도형}`;
-    document.getElementById('텍스트_3단계자료출처').textContent = `출처: ${삼단계현재문항.출처라벨}`;
-    document.getElementById('라벨_단상발표자').textContent = 삼단계현재문항.발표자라벨;
+    const 유형배지 = document.getElementById('배지_3단계문제유형');
+    const 출처텍스트 = document.getElementById('텍스트_3단계자료출처');
+    const 발표자라벨El = document.getElementById('라벨_단상발표자');
+    if (유형배지) 유형배지.textContent = `출제 도형: ${삼단계현재문항.출제도형}`;
+    if (출처텍스트) 출처텍스트.textContent = `출처: ${삼단계현재문항.출처라벨}`;
+    if (발표자라벨El) 발표자라벨El.textContent = 삼단계현재문항.발표자라벨 || '참가자';
 
     const 단위 = 앱상태.삼단계설정.활동단위;
     const 최대 = 단위 === '모둠별' ? 앱상태.모둠수 : 앱상태.학생수;
     const 진행문항 = (앱상태.삼단계설정.현재순서진행문항 || 0) + 1;
-    document.getElementById('배지_3단계진행상황').textContent =
-      `현재 차례: ${삼단계현재문항.발표자라벨} (${진행문항} / ${앱상태.삼단계설정.문항수}문항 · 총 ${최대}${단위 === '모둠별' ? '모둠' : '명'})`;
+    const 진행배지 = document.getElementById('배지_3단계진행상황');
+    if (진행배지) {
+      진행배지.textContent =
+        `현재 차례: ${삼단계현재문항.발표자라벨 || ''} (${진행문항} / ${앱상태.삼단계설정.문항수}문항 · 총 ${최대}${단위 === '모둠별' ? '모둠' : '명'})`;
+    }
 
     삼단계이유체크박스렌더(삼단계현재문항.출제도형);
     삼단계단상선택OX = null;
-    document.getElementById('영역_3단계교과서이유').classList.add('hidden');
-    document.getElementById('영역_3단계교사채점').classList.add('hidden');
-    document.getElementById('영역_자리학생이유').classList.add('hidden');
-    document.getElementById('패널_3단계교사판정').classList.remove('hidden');
+    document.getElementById('영역_3단계교과서이유')?.classList.add('hidden');
+    document.getElementById('영역_3단계교사채점')?.classList.add('hidden');
+    document.getElementById('영역_자리학생이유')?.classList.add('hidden');
+    document.getElementById('패널_3단계교사판정')?.classList.remove('hidden');
 
     동시제출목록갱신();
   }
@@ -1109,6 +1138,8 @@
   function 동시제출목록갱신() {
     const 목록El = document.getElementById('목록_동시제출현황');
     const 카운트El = document.getElementById('카운트_동시제출수');
+    if (!목록El || !카운트El) return;
+
     const 제출목록 = (삼단계현재문항 && 삼단계현재문항.동시제출목록) || [];
 
     카운트El.textContent = `${제출목록.length}건 제출됨`;
@@ -1168,9 +1199,9 @@
     }
 
     삼단계현재문항 = null;
-    document.getElementById('패널_3단계교사판정').classList.add('hidden');
-    document.getElementById('이미지_3단계문제').classList.add('hidden');
-    document.getElementById('안내_3단계이미지대기').classList.remove('hidden');
+    document.getElementById('패널_3단계교사판정')?.classList.add('hidden');
+    document.getElementById('이미지_3단계문제')?.classList.add('hidden');
+    document.getElementById('안내_3단계이미지대기')?.classList.remove('hidden');
 
     로컬저장하기();
     if (typeof 원격방상태저장하기 === 'function') {
@@ -1309,7 +1340,11 @@
         동시셀렉트.appendChild(opt);
       }
       동시참여모둠셀렉트갱신(1);
-      동시제출목록갱신();
+      if (삼단계현재문항) {
+        삼단계원격문항반영();
+      } else {
+        동시제출목록갱신();
+      }
     } else {
       그리드12.classList.remove('hidden');
       패널3.classList.add('hidden');
@@ -1437,7 +1472,23 @@
         threeMesh.rotation.x = three회전각.x;
         threeMesh.rotation.y = three회전각.y;
       }
+      three크기적용(0.75);
     };
+
+    document.getElementById('버튼_3D크기축소')?.addEventListener('click', () => {
+      if (입력소스모드 !== '3D뷰어') 입력소스전환('3D뷰어');
+      three크기적용(현재3D배율 - 0.15);
+    });
+
+    document.getElementById('버튼_3D크기확대')?.addEventListener('click', () => {
+      if (입력소스모드 !== '3D뷰어') 입력소스전환('3D뷰어');
+      three크기적용(현재3D배율 + 0.15);
+    });
+
+    document.getElementById('슬라이더_3D크기')?.addEventListener('input', (e) => {
+      if (입력소스모드 !== '3D뷰어') 입력소스전환('3D뷰어');
+      three크기적용(parseFloat(e.target.value));
+    });
 
     document.getElementById('버튼_그림판지우기').onclick = () => 그림판초기화(true);
 

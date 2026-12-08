@@ -44,8 +44,26 @@
     모둠별학생배정사용: false,
     수집갤러리: [],
     단계해금: { 이단계: false, 삼단계: false },
-    삼단계설정: { 활동단위: '모둠별', 문항수: 2, 현재순서번호: 1, 현재순서진행문항: 0 }
+    삼단계설정: { 활동단위: '모둠별', 문항수: 2, 현재순서번호: 1, 현재순서진행문항: 0 },
+    삼단계현재문항: null
   };
+
+  function 삼단계점수적립대상구하기(점수단위override = null) {
+    const 초기단위 = 상태.활동단위 || '모둠별'; // '모둠별' | '학생 개인별'
+    const 삼단계단위 = 점수단위override || 상태.삼단계설정.활동단위 || 초기단위;
+
+    // 1. 모둠별 -> 모둠별: 3단계 점수도 모둠 코인에 누적
+    // 2. 개인별 -> 개인별: 3단계 점수도 개인 코인에 누적
+    // 3. 모둠별 -> 개인별: 학생 개인이 풀어도 배정/선택 모둠 코인에 합산
+    // 4. 개인별 -> 모둠별: 3단계 점수도 모둠 코인에 누적
+    if (초기단위 === '모둠별' && 삼단계단위 === '학생 개인별') {
+      return { 적립단위: '모둠별', 모둠합산여부: true };
+    }
+    if (삼단계단위 === '모둠별') {
+      return { 적립단위: '모둠별', 모둠합산여부: false };
+    }
+    return { 적립단위: '학생 개인별', 모둠합산여부: false };
+  }
 
   async function 불러오기() {
     try {
@@ -89,6 +107,9 @@
           }
           if (방.student_group_map && typeof 방.student_group_map === 'object') {
             상태.학생모둠배정 = { ...상태.학생모둠배정, ...방.student_group_map };
+          }
+          if (방.current_question !== undefined) {
+            상태.삼단계현재문항 = 방.current_question;
           }
         }
       } catch (_) {}
@@ -138,6 +159,27 @@
       } catch (_) {}
     }
   }
+
+  async function 삼단계카훗문항출제하기(문항정보) {
+    const 출제문항 = {
+      id: `q_${Date.now()}`,
+      도형: 문항정보.도형,
+      정답: 문항정보.정답,
+      출처유형: 문항정보.출처유형 || '3D',
+      제목: 문항정보.제목 || `${문항정보.도형} 검수 퀴즈`,
+      이미지DataURL: 문항정보.이미지DataURL || null,
+      적립규칙: 삼단계점수적립대상구하기(),
+      출제시각: new Date().toISOString()
+    };
+    상태.삼단계현재문항 = 출제문항;
+    상태.단계해금.이단계 = true;
+    상태.단계해금.삼단계 = true;
+    저장하기(true);
+    return 출제문항;
+  }
+
+  window.교사삼단계출제 = 삼단계카훗문항출제하기;
+  window.교사점수적립대상구하기 = 삼단계점수적립대상구하기;
 
   function 기준URL() {
     const u = (상태.기준배포URL || '').trim();
@@ -322,6 +364,11 @@
     document.getElementById('라벨_설정사전비중').textContent = `${상태.사전학습비중}%`;
     document.getElementById('입력_기준배포URL').value = 상태.기준배포URL || '';
 
+    const 방코드표시El = document.getElementById('표시_교사방코드');
+    if (방코드표시El) {
+      방코드표시El.textContent = 현재방코드;
+    }
+
     const 삼단계학생수입력 = document.getElementById('설정_3단계학생수');
     if (삼단계학생수입력) {
       삼단계학생수입력.value = 상태.학생수;
@@ -413,6 +460,16 @@
       };
     });
 
+    const 새방코드버튼 = document.getElementById('버튼_새방코드발급');
+    if (새방코드버튼) {
+      새방코드버튼.onclick = () => {
+        현재방코드 = 여섯자리코드생성();
+        상태.방코드 = 현재방코드;
+        저장하기(true);
+        렌더교사화면();
+      };
+    }
+
     document.getElementById('설정_활동단위').onchange = (e) => {
       상태.활동단위 = e.target.value;
       저장하기(true);
@@ -493,7 +550,6 @@
     };
     document.getElementById('설정_3단계문항수').onchange = (e) => {
       상태.삼단계설정.문항수 = Math.max(1, Math.min(10, parseInt(e.target.value, 10) || 2));
-      저장하기(true);
     };
     document.getElementById('버튼_3단계시작확정').onclick = () => {
       상태.단계해금.이단계 = true;
