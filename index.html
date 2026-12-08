@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>입체도형 무역 세관 검수소 (초등 6-2 수학 × 사회)</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- TensorFlow.js & MobileNet & KNN Classifier -->
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.10.0/dist/tf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/mobilenet@2.1.0/dist/mobilenet.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/knn-classifier@1.2.2/dist/knn-classifier.min.js"></script>
+  <!-- QRCode 생성 라이브러리 -->
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+  <!-- Three.js (자유자재 360도 트랙볼/대각선 3D 입체도형 회전 렌더링용) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- Supabase JS SDK -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <!-- 분리된 커스텀 CSS -->
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- ========================================================= -->
+  <!-- 상단 통합 네비게이션 & 무역 코인 지갑                      -->
+  <!-- ========================================================= -->
+  <header class="bg-slate-900 text-white shadow-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center text-2xl shadow">
+          🛂
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">입체도형 무역 세관 검수소</h1>
+            <span class="hidden md:inline-block text-xs font-semibold bg-indigo-500/30 text-indigo-200 px-2.5 py-0.5 rounded-full border border-indigo-400/30">초등 6-2 수학 × 사회</span>
+          </div>
+          <p class="text-xs text-slate-400">원기둥 나라 · 원뿔 나라 · 구 나라 AI 통관 검증 시스템</p>
+        </div>
+      </div>
+
+      <!-- 우측 상태 표시 (활동 단위, 보유 무역 코인, 교사 관리 모드 전환) -->
+      <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+        <div class="flex items-center bg-slate-800 rounded-xl px-3 py-1.5 border border-slate-700 gap-2">
+          <span id="표시_활동단위배지" class="text-xs font-bold bg-indigo-600 text-white px-2 py-0.5 rounded">모둠별</span>
+          <select id="선택_참여자번호" class="bg-slate-700 text-white text-sm font-semibold rounded-lg px-2 py-0.5 border border-slate-600 focus:outline-none">
+            <option value="1">1모둠</option>
+          </select>
+        </div>
+
+        <!-- 읽기 전용 무역 코인 지갑 -->
+        <div class="flex items-center bg-amber-500/15 text-amber-300 rounded-xl px-3.5 py-1.5 border border-amber-500/30 font-bold">
+          <span class="text-lg mr-1.5">🪙</span>
+          <div class="leading-tight">
+            <div class="text-[10px] font-semibold uppercase text-amber-400/80">보유 무역 코인</div>
+            <div id="표시_무역코인" class="text-sm sm:text-base tracking-tight">500 코인</div>
+          </div>
+        </div>
+
+        <!-- 교사 설정 전환 링크 -->
+        <a id="링크_교사관리" href="./teacher.html" class="flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-white text-xs sm:text-sm font-bold px-3.5 py-2 rounded-xl border border-slate-700 transition">
+          <span>🔒</span>
+          <span>교사 관리</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- 무역 3개국 & 촬영 팁 안내 배너 -->
+  <section class="max-w-7xl w-full mx-auto px-3 sm:px-6 pt-4">
+    <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-200 flex flex-col lg:flex-row items-center justify-between gap-3 text-xs sm:text-sm">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold">🥫 원기둥 나라 (원기둥만 수출)</span>
+        <span class="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700 border border-amber-200 font-bold">🎉 원뿔 나라 (원뿔만 수출)</span>
+        <span class="px-2.5 py-1 rounded-lg bg-sky-50 text-sky-700 border border-sky-200 font-bold">⚽ 구 나라 (구만 수출)</span>
+        <span class="text-slate-600 ml-1">
+          <strong class="text-indigo-600">검정 종이 바탕</strong> 위 물건 또는 <strong class="text-emerald-600">종이·화이트보드 그림</strong>을 촬영하세요!
+        </span>
+      </div>
+      <div id="배지_AI엔진상태" class="shrink-0 px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200 flex items-center gap-1.5">
+        <span class="w-2 h-2 rounded-full bg-blue-500 animate-ping"></span>
+        <span>AI 시각 신경망 준비 중...</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 메인 컨테이너 -->
+  <main class="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-6">
+
+    <!-- [A] 학생용 활동 화면 (1단계 / 2단계 / 3단계) -->
+    <div id="영역_학생화면" class="space-y-5">
+
+      <!-- 단계 네비게이션 탭 -->
+      <div class="bg-white rounded-2xl p-2.5 shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="탭_1단계" class="px-4 py-2 rounded-xl font-bold text-xs sm:text-sm bg-indigo-600 text-white shadow-sm transition">
+            1단계: 도형 순차 학습 & AI 테스트
+          </button>
+          <button id="탭_2단계" disabled class="px-4 py-2 rounded-xl font-bold text-xs sm:text-sm bg-slate-100 text-slate-400 cursor-not-allowed transition">
+            2단계: AI 세관 교차 검수
+          </button>
+          <button id="탭_3단계" disabled class="px-4 py-2 rounded-xl font-bold text-xs sm:text-sm bg-slate-100 text-slate-400 cursor-not-allowed transition">
+            3단계: 교과서 정의 O/X 정밀 검수
+          </button>
+        </div>
+
+        <div class="flex items-center gap-3 text-xs font-semibold bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200 text-slate-600">
+          <span>통과 기준선: <strong id="표시_통과기준선" class="text-indigo-600">85%</strong></span>
+          <span class="text-slate-300">|</span>
+          <span>교사 사전학습 비중: <strong id="표시_사전비중" class="text-emerald-600">40%</strong></span>
+        </div>
+      </div>
+
+      <!-- 1·2단계 공통 시각 센서(좌측) + 단계별 패널(우측) -->
+      <div id="그리드_1_2단계" class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- 좌측 5컬럼: AI 시각 센서 & 3D 입체 뷰어 -->
+        <div class="lg:col-span-5 bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+          <div class="bg-slate-800 text-white px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2 font-bold text-sm">
+              <span>🤖 AI 스캔 카메라</span>
+              <span id="배지_입력모드" class="text-[11px] bg-emerald-500/20 text-emerald-300 font-semibold px-2 py-0.5 rounded-full border border-emerald-500/30">대기 중</span>
+            </div>
+            <!-- 4가지 입력 모드 선택 -->
+            <div class="flex items-center gap-1 bg-slate-900 p-1 rounded-lg text-[11px]">
+              <button id="소스_웹캠" class="px-2 py-1 rounded bg-indigo-600 text-white font-semibold">카메라</button>
+              <button id="소스_3D뷰어" class="px-2 py-1 rounded text-slate-300 hover:text-white font-medium">3D자유회전</button>
+              <button id="소스_그림판" class="px-2 py-1 rounded text-slate-300 hover:text-white font-medium">직접그리기</button>
+              <button id="소스_파일" class="px-2 py-1 rounded text-slate-300 hover:text-white font-medium">사진파일</button>
+            </div>
+          </div>
+
+          <!-- 영상 / 3D / 그림판 뷰포트 -->
+          <div class="relative bg-slate-950 aspect-[4/3] w-full flex items-center justify-center overflow-hidden">
+            <video id="비디오_웹캠" autoplay playsinline muted class="w-full h-full object-cover 비디오-거울반전 hidden"></video>
+            <canvas id="캔버스_3D뷰어" width="480" height="360" class="w-full h-full object-contain hidden"></canvas>
+            <canvas id="캔버스_입력" width="480" height="360" class="w-full h-full object-contain hidden"></canvas>
+
+            <div id="오버레이_카메라대기" class="text-center p-5 text-slate-300 space-y-2.5">
+              <div class="text-4xl">📷</div>
+              <p class="font-bold text-sm text-white">카메라 또는 3D 뷰어·그림판을 선택하세요</p>
+              <p class="text-xs text-slate-400 leading-relaxed">
+                도형별로 <strong>물건 사진 5장 + 직접 그린 그림 5장 + 3D 회전 캡처 5장</strong>을 입력해야 다음으로 넘어갈 수 있습니다!
+              </p>
+              <div class="flex flex-wrap justify-center gap-2 pt-1">
+                <button id="버튼_카메라즉시켜기" class="bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold px-3.5 py-2 rounded-xl transition">
+                  📷 카메라 켜기
+                </button>
+                <button id="버튼_3D바로열기" class="bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold px-3.5 py-2 rounded-xl transition">
+                  🧊 3D 도형 회전하기
+                </button>
+              </div>
+            </div>
+
+            <div id="오버레이_실시간판독" class="hidden absolute bottom-3 left-3 right-3 bg-slate-900/90 backdrop-blur-md text-white p-3 rounded-xl border border-indigo-400/50 shadow-lg">
+              <div class="flex items-center justify-between">
+                <div>
+                  <div class="text-[11px] text-indigo-300 font-semibold">AI 세관원 실시간 판별</div>
+                  <div id="텍스트_실시간판별결과" class="text-lg font-bold text-white">분석 중...</div>
+                </div>
+                <div class="text-right">
+                  <div class="text-[11px] text-slate-400">확신도</div>
+                  <div id="텍스트_판별확신도" class="text-base font-bold text-emerald-400">0%</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 보조 입력 도구 컨트롤 영역 -->
+          <div id="패널_보조입력컨트롤" class="hidden bg-slate-50 p-3 border-b border-slate-200 space-y-2.5">
+            <div id="컨트롤_3D뷰어" class="hidden space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="text-xs font-bold text-slate-700">🧊 3D 입체 모델 (상하·좌우·대각선 자유 드래그 회전!):</span>
+                <div class="flex gap-1.5">
+                  <button data-shape3d="원기둥" class="버튼_3D도형선택 px-2.5 py-1 bg-indigo-600 text-white text-xs font-bold rounded-lg">원기둥</button>
+                  <button data-shape3d="원뿔" class="버튼_3D도형선택 px-2.5 py-1 bg-white text-slate-700 border border-slate-300 text-xs font-bold rounded-lg">원뿔</button>
+                  <button data-shape3d="구" class="버튼_3D도형선택 px-2.5 py-1 bg-white text-slate-700 border border-slate-300 text-xs font-bold rounded-lg">구</button>
+                </div>
+              </div>
+              <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600 bg-white p-2 rounded-xl border border-slate-200">
+                <span>💡 화면을 마우스·손가락으로 대각선·원형으로 자유롭게 굴려보세요!</span>
+                <div class="flex gap-1.5">
+                  <button id="버튼_3D대각선회전" class="px-2.5 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold rounded-lg border border-indigo-200">🎲 대각선 랜덤각도</button>
+                  <button id="버튼_3D각도초기화" class="px-2.5 py-1 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-lg">정면</button>
+                </div>
+              </div>
+            </div>
+
+            <div id="컨트롤_그림판" class="hidden flex flex-wrap items-center justify-between gap-2">
+              <span class="text-xs font-bold text-slate-700">✏️ 마우스/손가락으로 도형을 직접 그리세요</span>
+              <div class="flex gap-1.5">
+                <button id="버튼_그림판지우기" class="px-2.5 py-1 bg-rose-100 hover:bg-rose-200 text-rose-700 text-xs font-bold rounded-lg">지우기</button>
+              </div>
+            </div>
+
+            <div id="컨트롤_파일업로드" class="hidden flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-slate-700">🖼️ 도형 사진 선택:</span>
+              <input type="file" id="입력_이미지파일" accept="image/*" class="text-xs text-slate-600 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-600 file:text-white" />
+            </div>
+          </div>
+
+          <!-- 현재 입력 유형 분류 선택 -->
+          <div class="p-3 bg-slate-50 border-b border-slate-200">
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-xs font-bold text-slate-700">📌 현재 화면의 입력 자료 유형 (학습 시 자동 기록):</span>
+            </div>
+            <div class="grid grid-cols-3 gap-1.5 text-xs">
+              <button data-type="물건" class="버튼_자료유형선택 py-1.5 px-2 rounded-lg font-bold bg-indigo-600 text-white">📷 물건 사진</button>
+              <button data-type="그림" class="버튼_자료유형선택 py-1.5 px-2 rounded-lg font-bold bg-white text-slate-700 border border-slate-200">✏️ 직접 그림</button>
+              <button data-type="3D" class="버튼_자료유형선택 py-1.5 px-2 rounded-lg font-bold bg-white text-slate-700 border border-slate-200">🧊 3D 캡처</button>
+            </div>
+          </div>
+
+          <!-- 도형별 학습량 & 구간 점수 안내 -->
+          <div class="p-4 bg-white space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold text-slate-700">🧠 도형별 총 학습량 & 획득 점수</span>
+              <span class="text-[11px] font-semibold text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-lg border border-indigo-200">15장 +10 / 30장 +20 / 50장↑ +30점</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2 text-center">
+              <div class="bg-emerald-50/70 p-2 rounded-xl border border-emerald-200">
+                <div class="text-xs font-bold text-emerald-800">🥫 원기둥</div>
+                <div id="카운트_원기둥" class="text-base font-bold text-slate-900">0장</div>
+                <div id="점수_원기둥" class="text-[11px] font-semibold text-emerald-600">+0점</div>
+              </div>
+              <div class="bg-amber-50/70 p-2 rounded-xl border border-amber-200">
+                <div class="text-xs font-bold text-amber-800">🎉 원뿔</div>
+                <div id="카운트_원뿔" class="text-base font-bold text-slate-900">0장</div>
+                <div id="점수_원뿔" class="text-[11px] font-semibold text-amber-600">+0점</div>
+              </div>
+              <div class="bg-sky-50/70 p-2 rounded-xl border border-sky-200">
+                <div class="text-xs font-bold text-sky-800">⚽ 구</div>
+                <div id="카운트_구" class="text-base font-bold text-slate-900">0장</div>
+                <div id="점수_구" class="text-[11px] font-semibold text-sky-600">+0점</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 우측 7컬럼: 1단계 또는 2단계 패널 -->
+        <div class="lg:col-span-7 space-y-5">
+
+          <!-- [1단계 패널] -->
+          <div id="패널_1단계" class="space-y-5">
+            <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4">
+              <div class="flex flex-wrap items-start justify-between gap-2">
+                <div>
+                  <span class="text-xs font-bold uppercase tracking-wider text-indigo-600">STEP 1 · 순차 AI 모델 훈련</span>
+                  <h2 class="text-lg font-bold text-slate-900 mt-0.5">원기둥 → 원뿔 → 구 순서대로 필수 15장씩 학습하세요</h2>
+                  <p class="text-xs sm:text-sm text-slate-600 mt-1">
+                    각 도형마다 <strong class="text-indigo-600">생활용품 사진 5장 + 직접 그린 그림 5장 + 3D 회전 캡처 5장</strong>을 모두 채워야 다음 도형이 열립니다!
+                  </p>
+                </div>
+                <button id="버튼_AI테스트하기" disabled class="px-4 py-2.5 rounded-xl font-bold text-sm bg-slate-200 text-slate-400 cursor-not-allowed transition shrink-0">
+                  🧪 AI테스트하기
+                </button>
+              </div>
+
+              <!-- 3개 도형 순차 학습 카드 -->
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5">
+                <div id="카드_학습_원기둥" class="rounded-2xl p-4 border-2 border-emerald-500 bg-emerald-50/40 flex flex-col justify-between space-y-3">
+                  <div>
+                    <div class="flex items-center justify-between mb-1">
+                      <span class="text-xs font-bold bg-emerald-600 text-white px-2 py-0.5 rounded-md">1순위</span>
+                      <span id="상태_원기둥" class="text-xs font-bold text-emerald-700">진행 중</span>
+                    </div>
+                    <h3 class="text-base font-bold text-slate-900">🥫 원기둥 학습</h3>
+                    <div class="mt-2 space-y-1 text-xs bg-white/80 p-2 rounded-xl border border-emerald-200">
+                      <div class="flex justify-between"><span>📷 물건 사진:</span><strong id="진행_원기둥_물건" class="text-slate-800">0 / 5장</strong></div>
+                      <div class="flex justify-between"><span>✏️ 직접 그림:</span><strong id="진행_원기둥_그림" class="text-slate-800">0 / 5장</strong></div>
+                      <div class="flex justify-between"><span>🧊 3D 캡처:</span><strong id="진행_원기둥_3D" class="text-slate-800">0 / 5장</strong></div>
+                    </div>
+                  </div>
+                  <button id="버튼_원기둥학습" class="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm shadow-sm transition">
+                    원기둥 학습하기
+                  </button>
+                </div>
+
+                <div id="카드_학습_원뿔" class="rounded-2xl p-4 border-2 border-slate-200 bg-slate-50 opacity-75 flex flex-col justify-between space-y-3">
+                  <div>
+                    <div class="flex items-center justify-between mb-1">
+                      <span class="text-xs font-bold bg-slate-500 text-white px-2 py-0.5 rounded-md">2순위</span>
+                      <span id="상태_원뿔" class="text-xs font-bold text-slate-500">🔒 잠금</span>
+                    </div>
+                    <h3 class="text-base font-bold text-slate-900">🎉 원뿔 학습</h3>
+                    <div class="mt-2 space-y-1 text-xs bg-white/80 p-2 rounded-xl border border-slate-200">
+                      <div class="flex justify-between"><span>📷 물건 사진:</span><strong id="진행_원뿔_물건" class="text-slate-800">0 / 5장</strong></div>
+                      <div class="flex justify-between"><span>✏️ 직접 그림:</span><strong id="진행_원뿔_그림" class="text-slate-800">0 / 5장</strong></div>
+                      <div class="flex justify-between"><span>🧊 3D 캡처:</span><strong id="진행_원뿔_3D" class="text-slate-800">0 / 5장</strong></div>
+                    </div>
+                  </div>
+                  <button id="버튼_원뿔학습" disabled class="w-full py-2.5 rounded-xl bg-slate-300 text-slate-500 font-bold text-sm cursor-not-allowed transition">
+                    원뿔 학습하기
+                  </button>
+                </div>
+
+                <div id="카드_학습_구" class="rounded-2xl p-4 border-2 border-slate-200 bg-slate-50 opacity-75 flex flex-col justify-between space-y-3">
+                  <div>
+                    <div class="flex items-center justify-between mb-1">
+                      <span class="text-xs font-bold bg-slate-500 text-white px-2 py-0.5 rounded-md">3순위</span>
+                      <span id="상태_구" class="text-xs font-bold text-slate-500">🔒 잠금</span>
+                    </div>
+                    <h3 class="text-base font-bold text-slate-900">⚽ 구 학습</h3>
+                    <div class="mt-2 space-y-1 text-xs bg-white/80 p-2 rounded-xl border border-slate-200">
+                      <div class="flex justify-between"><span>📷 물건 사진:</span><strong id="진행_구_물건" class="text-slate-800">0 / 5장</strong></div>
+                      <div class="flex justify-between"><span>✏️ 직접 그림:</span><strong id="진행_구_그림" class="text-slate-800">0 / 5장</strong></div>
+                      <div class="flex justify-between"><span>🧊 3D 캡처:</span><strong id="진행_구_3D" class="text-slate-800">0 / 5장</strong></div>
+                    </div>
+                  </div>
+                  <button id="버튼_구학습" disabled class="w-full py-2.5 rounded-xl bg-slate-300 text-slate-500 font-bold text-sm cursor-not-allowed transition">
+                    구 학습하기
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 1단계 AI 테스트 진행 패널 -->
+            <div id="영역_1단계테스트" class="hidden bg-white rounded-2xl p-5 shadow-md border-2 border-indigo-500 space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                <div>
+                  <span class="text-xs font-bold bg-indigo-100 text-indigo-700 px-2.5 py-0.5 rounded-full">실시간 AI 성능 테스트</span>
+                  <h3 class="text-lg font-bold text-slate-900 mt-1">AI의 판별이 맞는지 확인해 주세요! (정·오답 점수 변동 없음)</h3>
+                </div>
+                <button id="버튼_테스트멈추기" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-sm shadow-sm transition">
+                  ⏹️ 테스트 멈추기
+                </button>
+              </div>
+
+              <div class="bg-slate-900 text-white rounded-2xl p-5 text-center space-y-1.5">
+                <div class="text-xs text-indigo-300 font-semibold">AI 세관원의 현재 판별 결과</div>
+                <div id="텍스트_1단계테스트판별" class="text-2xl sm:text-3xl font-bold text-amber-300">사물을 비춰주세요</div>
+                <div class="text-xs text-slate-400">
+                  맞은 개수: <strong id="카운트_1단계맞음" class="text-emerald-400">0</strong>개 ·
+                  틀린 개수: <strong id="카운트_1단계틀림" class="text-rose-400">0</strong>개
+                </div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-3">
+                <button id="버튼_1단계맞았어" class="py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-base shadow transition">
+                  ⭕ 맞았어
+                </button>
+                <button id="버튼_1단계틀렸어" class="py-3.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-base shadow transition">
+                  ❌ 틀렸어 (정답 알려주기)
+                </button>
+              </div>
+
+              <div id="영역_1단계오답교정" class="hidden bg-rose-50 border border-rose-200 rounded-xl p-4 space-y-2.5">
+                <p class="text-sm font-bold text-rose-800">실제 정답 도형을 선택하면 AI가 즉시 추가 학습합니다!</p>
+                <div class="grid grid-cols-3 gap-2">
+                  <button data-correct="원기둥" class="버튼_1단계정답선택 py-2.5 rounded-xl bg-white hover:bg-emerald-600 hover:text-white text-emerald-700 font-bold border border-emerald-300 transition">🥫 원기둥</button>
+                  <button data-correct="원뿔" class="버튼_1단계정답선택 py-2.5 rounded-xl bg-white hover:bg-amber-500 hover:text-white text-amber-700 font-bold border border-amber-300 transition">🎉 원뿔</button>
+                  <button data-correct="구" class="버튼_1단계정답선택 py-2.5 rounded-xl bg-white hover:bg-sky-600 hover:text-white text-sky-700 font-bold border border-sky-300 transition">⚽ 구</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 1단계 테스트 종합 결과 패널 -->
+            <div id="영역_1단계결과" class="hidden bg-white rounded-2xl p-5 shadow-md border border-slate-200 space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-4">
+                <div>
+                  <h3 class="text-lg font-bold text-slate-900">📊 1단계 AI 인식률 종합 결과</h3>
+                  <p id="텍스트_1단계결과요약" class="text-sm text-slate-600 mt-1">맞은 개수 0개 / 틀린 개수 0개</p>
+                </div>
+                <div class="text-right">
+                  <div class="text-xs text-slate-500 font-semibold">최종 인식률</div>
+                  <div id="텍스트_1단계인식률" class="text-3xl font-bold text-indigo-600">0%</div>
+                </div>
+              </div>
+
+              <div id="메시지_1단계합격여부" class="p-3.5 rounded-xl text-sm font-semibold"></div>
+
+              <div class="flex flex-wrap justify-end gap-3">
+                <button id="버튼_추가학습시키기" class="hidden px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-900 font-bold text-sm shadow transition">
+                  📚 추가학습시키기
+                </button>
+                <button id="버튼_1단계완료교사보고" class="hidden px-5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-sm shadow transition">
+                  👩‍🏫 교사 화면에서 전체 학습자료 확인하기
+                </button>
+                <button id="버튼_2단계이동" class="hidden px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm shadow transition">
+                  🚢 2단계: AI 세관원 교차 검수 시작 →
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- [2단계 패널] -->
+          <div id="패널_2단계" class="hidden space-y-5">
+            <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <span class="text-xs font-bold uppercase tracking-wider text-emerald-600">STEP 2 · 국가별 수출 통관 교차 검수</span>
+                  <h2 class="text-lg font-bold text-slate-900 mt-0.5">상대 모둠·친구의 물건을 AI 세관원으로 검수합니다</h2>
+                </div>
+                <div class="flex items-center gap-2 bg-slate-100 p-1.5 rounded-xl">
+                  <span class="text-xs font-bold text-slate-600 pl-2">담당 세관:</span>
+                  <select id="선택_담당국가" class="bg-white text-slate-900 font-bold text-xs sm:text-sm px-3 py-1.5 rounded-lg border border-slate-300 focus:outline-none">
+                    <option value="원기둥">🥫 원기둥 나라 (원기둥만 수출 가능)</option>
+                    <option value="원뿔">🎉 원뿔 나라 (원뿔만 수출 가능)</option>
+                    <option value="구">⚽ 구 나라 (구만 수출 가능)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div id="영역_2단계시작전" class="bg-indigo-50/70 border border-indigo-200 rounded-2xl p-6 text-center space-y-3">
+                <div class="text-4xl">🛂📦</div>
+                <h3 class="text-xl font-bold text-slate-900">물건을 검수해 볼까요?</h3>
+                <p class="text-sm text-slate-600 max-w-md mx-auto">
+                  상대 모둠이나 친구가 준비한 물건·그림을 스캔하고, AI 세관원의 수출 허가 판정이 정확한지 검증해 보세요!
+                </p>
+                <button id="버튼_2단계시작하기" class="px-8 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-base shadow transition">
+                  🚀 시작하기
+                </button>
+              </div>
+
+              <div id="영역_2단계진행중" class="hidden space-y-4">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                  <div class="text-xs sm:text-sm font-semibold text-slate-600">
+                    검수 맞음: <strong id="카운트_2단계맞음" class="text-emerald-600">0</strong>건 ·
+                    검수 틀림: <strong id="카운트_2단계틀림" class="text-rose-600">0</strong>건
+                  </div>
+                  <button id="버튼_2단계검수종료" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs sm:text-sm transition">
+                    🏁 검수 종료
+                  </button>
+                </div>
+
+                <div id="박스_통관판정결과" class="rounded-2xl p-5 border-2 border-emerald-400 bg-emerald-50 text-center space-y-2 relative overflow-hidden">
+                  <div id="배지_통관스탬프" class="inline-block px-3.5 py-1 rounded-full bg-emerald-600 text-white font-bold text-xs 도장-애니메이션">
+                    수출 승인 대기
+                  </div>
+                  <div id="텍스트_통관안내문구" class="text-lg sm:text-xl font-bold text-slate-900">
+                    카메라나 그림판에 물건을 보여주세요
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                  <button id="버튼_2단계맞았어" class="py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-base shadow transition">
+                    ⭕ 맞았어 (+100 코인)
+                  </button>
+                  <button id="버튼_2단계틀렸어" class="py-3.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-base shadow transition">
+                    ❌ 틀렸어 (-50 코인 · AI 보완)
+                  </button>
+                </div>
+
+                <div id="영역_2단계오답교정" class="hidden bg-rose-50 border border-rose-200 rounded-xl p-4 space-y-2.5">
+                  <p class="text-sm font-bold text-rose-800">실제 물건의 입체도형을 선택해 AI 세관원을 재교육하세요!</p>
+                  <div class="grid grid-cols-3 gap-2">
+                    <button data-correct2="원기둥" class="버튼_2단계정답선택 py-2.5 rounded-xl bg-white hover:bg-emerald-600 hover:text-white text-emerald-700 font-bold border border-emerald-300 transition">🥫 원기둥</button>
+                    <button data-correct2="원뿔" class="버튼_2단계정답선택 py-2.5 rounded-xl bg-white hover:bg-amber-500 hover:text-white text-amber-700 font-bold border border-amber-300 transition">🎉 원뿔</button>
+                    <button data-correct2="구" class="버튼_2단계정답선택 py-2.5 rounded-xl bg-white hover:bg-sky-600 hover:text-white text-sky-700 font-bold border border-sky-300 transition">⚽ 구</button>
+                  </div>
+                </div>
+              </div>
+
+              <div id="영역_2단계최종결과" class="hidden bg-slate-900 text-white rounded-2xl p-6 space-y-4">
+                <h3 class="text-lg font-bold text-amber-300">🏆 2단계 세관 교차 검수 최종 정산 리포트</h3>
+                <div class="grid grid-cols-3 gap-3 text-center">
+                  <div class="bg-slate-800 p-3 rounded-xl">
+                    <div class="text-xs text-slate-400">총 검수 건수</div>
+                    <div id="결과_2단계총건수" class="text-xl font-bold mt-1">0건</div>
+                  </div>
+                  <div class="bg-slate-800 p-3 rounded-xl">
+                    <div class="text-xs text-slate-400">세관 AI 인식률</div>
+                    <div id="결과_2단계인식률" class="text-xl font-bold text-emerald-400 mt-1">0%</div>
+                  </div>
+                  <div class="bg-slate-800 p-3 rounded-xl">
+                    <div class="text-xs text-slate-400">누적 무역 코인</div>
+                    <div id="결과_2단계최종코인" class="text-xl font-bold text-amber-300 mt-1">500 코인</div>
+                  </div>
+                </div>
+                <div class="flex flex-wrap justify-end gap-2.5 pt-2">
+                  <button id="버튼_2단계교사확인" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm transition">
+                    👩‍🏫 교사 화면에서 순위 확인 & 3단계 전환
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- [3단계 패널] -->
+      <div id="패널_3단계" class="hidden space-y-5">
+        <div class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-5">
+          <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-4">
+            <div>
+              <span class="text-xs font-bold uppercase tracking-wider text-purple-600">STEP 3 · 초등 6-2 수학 교과서 정의 기반 정밀 검수</span>
+              <h2 class="text-xl font-bold text-slate-900 mt-0.5">입체도형 O/X 정밀 판정 및 전체 동시 참여 퀴즈</h2>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span id="배지_3단계진행상황" class="px-3 py-1.5 rounded-xl bg-purple-50 text-purple-800 border border-purple-200 text-xs font-bold">
+                현재 차례: 1모둠 (1 / 2문항)
+              </span>
+              <button id="버튼_3단계마치기" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs sm:text-sm shadow transition">
+                🏆 마치기 (최종 점수 공개)
+              </button>
+            </div>
+          </div>
+
+          <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+            <div class="text-xs sm:text-sm font-bold text-slate-700">
+              🎯 교사 출제 도형 선택 (1·2단계에서 해당 도형으로 분류된 이미지가 랜덤으로 뜹니다):
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button data-qshape="원기둥" class="버튼_3단계도형출제 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs sm:text-sm shadow-sm transition">
+                🥫 원기둥 랜덤 출제
+              </button>
+              <button data-qshape="원뿔" class="버튼_3단계도형출제 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-900 font-bold text-xs sm:text-sm shadow-sm transition">
+                🎉 원뿔 랜덤 출제
+              </button>
+              <button data-qshape="구" class="버튼_3단계도형출제 px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs sm:text-sm shadow-sm transition">
+                ⚽ 구 랜덤 출제
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <div class="lg:col-span-7 bg-slate-900 text-white rounded-2xl p-5 space-y-4">
+              <div class="flex items-center justify-between">
+                <span id="배지_3단계문제유형" class="px-3 py-1 rounded-full bg-indigo-600 text-white text-xs font-bold">
+                  도형 버튼을 눌러 문제를 출제하세요
+                </span>
+                <span id="텍스트_3단계자료출처" class="text-xs text-slate-400">출처: 대기 중</span>
+              </div>
+
+              <div class="bg-slate-950 rounded-2xl aspect-[16/10] flex items-center justify-center overflow-hidden border border-slate-800 relative">
+                <img id="이미지_3단계문제" src="" alt="출제 이미지" class="hidden max-h-full max-w-full object-contain" />
+                <div id="안내_3단계이미지대기" class="text-center p-6 text-slate-400 space-y-2">
+                  <div class="text-4xl">🖼️</div>
+                  <p class="text-sm font-semibold">위에서 [원기둥 / 원뿔 / 구 랜덤 출제] 버튼을 눌러주세요!</p>
+                </div>
+              </div>
+
+              <div id="패널_3단계교사판정" class="hidden bg-slate-800/90 rounded-2xl p-4 border border-slate-700 space-y-3">
+                <div class="flex items-center justify-between">
+                  <span class="text-sm font-bold text-amber-300">🎤 단상 학생 구두 판정 입력 (<span id="라벨_단상발표자">1모둠</span>)</span>
+                  <span class="text-xs text-slate-400">학생이 말한 O / X를 교사가 선택하세요</span>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                  <button id="버튼_3단계단상O" class="py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-base transition">
+                    ⭕ 학생이 "O (맞다)"라고 대답함
+                  </button>
+                  <button id="버튼_3단계단상X" class="py-3 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-base transition">
+                    ❌ 학생이 "X (아니다)"라고 대답함
+                  </button>
+                </div>
+
+                <div id="영역_3단계교과서이유" class="hidden bg-slate-900 p-4 rounded-xl border border-rose-500/40 space-y-2.5">
+                  <div class="text-xs font-bold text-rose-300">
+                    📘 6학년 2학기 수학 교과서 도형 정의 기준 (학생이 말한 이유를 모두 체크하세요 · 중복 선택 가능):
+                  </div>
+                  <div id="목록_교과서이유체크박스" class="space-y-1.5 text-xs sm:text-sm text-slate-200"></div>
+                </div>
+
+                <div id="영역_3단계교사채점" class="hidden pt-2 border-t border-slate-700 space-y-2">
+                  <div class="text-xs font-bold text-indigo-300">👩‍🏫 교사 최종 채점 (단상 학생의 판정과 설명이 정확한가요?):</div>
+                  <div class="grid grid-cols-2 gap-3">
+                    <button id="버튼_3단계채점맞음" class="py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm shadow transition">
+                      ✅ 맞았어 (발표자 +20코인 & 보너스 정산)
+                    </button>
+                    <button id="버튼_3단계채점틀림" class="py-3 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-200 font-bold text-sm transition">
+                      ❌ 틀렸어 (점수 없음 · 보너스 정산)
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="lg:col-span-5 bg-indigo-50/60 rounded-2xl p-5 border-2 border-indigo-200 space-y-4">
+              <div class="flex items-center justify-between">
+                <div>
+                  <span class="text-xs font-bold bg-indigo-600 text-white px-2.5 py-0.5 rounded-full">실시간 동시 참여</span>
+                  <h3 class="text-base font-bold text-slate-900 mt-1">📱 자리 학생 기기 동시 제출</h3>
+                </div>
+                <span class="text-xs font-bold text-emerald-700 bg-emerald-100 px-2.5 py-1 rounded-lg">맞추면 보너스 +10점!</span>
+              </div>
+
+              <p class="text-xs text-slate-600 leading-relaxed">
+                자리에 앉은 친구들도 각자 기기(또는 모둠/학생 번호 선택 후)에서 화면의 도형이 맞는지 <strong>O / X</strong>와 이유를 제출하세요! 교사 채점 완료 시 정답자에게 <strong>+10코인 보너스</strong>가 지급됩니다.
+              </p>
+
+              <div class="bg-white p-4 rounded-xl border border-indigo-200 space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                  <label class="text-xs font-bold text-slate-700">제출할 주체:</label>
+                  <select id="선택_동시참여자" class="bg-slate-100 text-slate-900 font-bold text-xs px-3 py-1.5 rounded-lg border border-slate-300"></select>
+                  <select id="선택_동시참여모둠" class="hidden bg-indigo-50 text-indigo-900 font-bold text-xs px-3 py-1.5 rounded-lg border border-indigo-300"></select>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                  <button id="버튼_자리제출O" class="py-2.5 rounded-xl bg-emerald-100 hover:bg-emerald-600 hover:text-white text-emerald-800 font-bold text-sm border border-emerald-300 transition">
+                    ⭕ O (도형이 맞다)
+                  </button>
+                  <button id="버튼_자리제출X" class="py-2.5 rounded-xl bg-rose-100 hover:bg-rose-600 hover:text-white text-rose-800 font-bold text-sm border border-rose-300 transition">
+                    ❌ X (도형이 아니다)
+                  </button>
+                </div>
+
+                <div id="영역_자리학생이유" class="hidden bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
+                  <div class="text-[11px] font-bold text-slate-700">아닌 이유 선택 (중복 가능):</div>
+                  <div id="목록_자리학생이유체크" class="space-y-1 text-xs text-slate-700"></div>
+                  <button id="버튼_자리학생X확정" class="w-full py-2 rounded-lg bg-indigo-600 text-white font-bold text-xs">
+                    선택한 이유로 X 답안 제출하기
+                  </button>
+                </div>
+              </div>
+
+              <div class="bg-white p-3.5 rounded-xl border border-slate-200 space-y-2">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold text-slate-700">📋 현재 문항 제출 현황</span>
+                  <span id="카운트_동시제출수" class="text-xs font-bold text-indigo-600">0건 제출됨</span>
+                </div>
+                <div id="목록_동시제출현황" class="text-xs text-slate-600 max-h-36 overflow-y-auto space-y-1">
+                  <p class="text-slate-400">아직 제출된 답안이 없습니다.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div id="영역_3단계최종순위" class="hidden bg-slate-900 text-white rounded-2xl p-6 space-y-4 border-2 border-amber-400">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xl font-bold text-amber-300">🏆 입체도형 무역 세관 검수소 최종 점수 & 순위 공개!</h3>
+              <span class="text-xs bg-amber-500/20 text-amber-300 px-3 py-1 rounded-full font-bold">1·2·3단계 통합 결과</span>
+            </div>
+            <div id="테이블_최종점수공개" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+  </main>
+
+  <!-- 커스텀 모달 창 -->
+  <div id="모달_배경" class="hidden fixed inset-0 bg-slate-950/70 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+      <div class="flex items-center gap-2.5">
+        <span id="모달_아이콘" class="text-3xl">🤖</span>
+        <h3 id="모달_제목" class="text-xl font-bold text-slate-900">확인</h3>
+      </div>
+      <p id="모달_내용" class="text-sm sm:text-base text-slate-600 leading-relaxed whitespace-pre-line"></p>
+
+      <div id="모달_PIN영역" class="hidden">
+        <input id="모달_PIN입력" type="password" maxlength="4" inputmode="numeric" placeholder="교사 PIN 4자리 (기본: 1234)" class="w-full text-center text-2xl tracking-[0.5em] font-bold py-3 rounded-2xl border-2 border-slate-300 focus:border-indigo-600 focus:outline-none" />
+        <p id="모달_PIN오류" class="hidden text-xs text-rose-600 font-semibold mt-1.5 text-center">비밀번호가 일치하지 않습니다.</p>
+      </div>
+
+      <div class="flex justify-end gap-2.5 pt-2">
+        <button id="모달_취소버튼" class="px-5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-sm transition">아니오</button>
+        <button id="모달_확인버튼" class="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm transition">예</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 분리된 JS 파일 로드 (순서 중요: supabase.js 먼저, app.js 나중) -->
+  <script src="./supabase.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

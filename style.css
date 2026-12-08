@@ -1,0 +1,170 @@
+/* =========================================================
+   입체도형 무역 세관 검수소 - 만화/세관 아케이드 테마 CSS
+   ========================================================= */
+
+:root {
+  --외곽선: #0f172a;
+  --그림자: 4px 4px 0px #0f172a;
+  --그림자-작음: 2.5px 2.5px 0px #0f172a;
+  --그림자-큼: 6px 6px 0px #0f172a;
+  --하늘색: #38bdf8;
+  --지면노랑: #fde047;
+  --크림바탕: #fef9c3;
+  --원기둥초록: #22c55e;
+  --원뿔노랑: #facc15;
+  --구파랑: #3b82f6;
+  --벌금주황: #f97316;
+}
+
+body {
+  font-family: 'Noto Sans KR', sans-serif;
+  /* 상단 하늘색 + 하단 노란색 지면이 어우러진 세관 검수소 배경 */
+  background:
+    linear-gradient(
+      to bottom,
+      #38bdf8 0%,
+      #7dd3fc 26%,
+      #fde047 26%,
+      #fef08a 76%,
+      #fef9c3 100%
+    );
+  background-attachment: fixed;
+  color: var(--외곽선);
+  user-select: none;
+}
+
+/* 복사·입력이 필요한 폼 요소는 텍스트 선택 허용 */
+input,
+textarea,
+select,
+[contenteditable="true"] {
+  user-select: text;
+}
+
+/* 만화/일러스트 스타일 공통 카드 & 패널 */
+.세관-카드,
+main .bg-white,
+section .bg-white {
+  border: 3px solid var(--외곽선);
+  box-shadow: var(--그림자);
+  border-radius: 1.25rem;
+}
+
+/* 어두운 모니터/컨베이어/스캔 영역 */
+.세관-모니터,
+main .bg-slate-900,
+main .bg-slate-800 {
+  border: 3px solid var(--외곽선);
+  box-shadow: var(--그림자-작음);
+}
+
+/* 상단 헤더 간판 스타일 */
+header.bg-slate-900 {
+  background: linear-gradient(90deg, #0284c7 0%, #0369a1 50%, #0f172a 100%);
+  border-bottom: 4px solid var(--외곽선);
+  box-shadow: 0 4px 0 var(--외곽선);
+}
+
+/* 버튼 tactile(눌리는) 아케이드 느낌 */
+button:not(:disabled) {
+  border: 2px solid var(--외곽선);
+  box-shadow: var(--그림자-작음);
+  transition: transform 0.1s ease, box-shadow 0.1s ease, filter 0.15s ease;
+}
+
+button:not(:disabled):hover {
+  transform: translate(-1px, -1px);
+  box-shadow: var(--그림자);
+  filter: brightness(1.03);
+}
+
+button:not(:disabled):active {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0px var(--외곽선);
+}
+
+button:disabled {
+  border: 2px solid #94a3b8;
+  box-shadow: none;
+}
+
+/* 무역 3개국 나라별 컬러 배지/카드 강조 */
+.나라-원기둥 {
+  background-color: #22c55e;
+  color: #0f172a;
+  border: 3px solid var(--외곽선);
+  box-shadow: var(--그림자-작음);
+}
+
+.나라-원뿔 {
+  background-color: #facc15;
+  color: #0f172a;
+  border: 3px solid var(--외곽선);
+  box-shadow: var(--그림자-작음);
+}
+
+.나라-구 {
+  background-color: #3b82f6;
+  color: #ffffff;
+  border: 3px solid var(--외곽선);
+  box-shadow: var(--그림자-작음);
+}
+
+/* 하단 정산 보드 스타일 (초록 보상 / 주황 오반송·벌금) */
+.정산-보상박스 {
+  background-color: #22c55e;
+  color: #0f172a;
+  border: 3px solid var(--외곽선);
+  box-shadow: var(--그림자);
+}
+
+.정산-벌금박스 {
+  background-color: #f97316;
+  color: #0f172a;
+  border: 3px solid var(--외곽선);
+  box-shadow: var(--그림자);
+}
+
+/* 통관 도장 애니메이션 */
+@keyframes 도장쾅 {
+  0% { transform: scale(2.1) rotate(-15deg); opacity: 0; }
+  70% { transform: scale(0.95) rotate(-5deg); opacity: 1; }
+  100% { transform: scale(1) rotate(-7deg); opacity: 1; }
+}
+
+.도장-애니메이션 {
+  animation: 도장쾅 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  border: 2px solid var(--외곽선);
+  box-shadow: var(--그림자-작음);
+}
+
+/* 카메라 거울 반전 */
+.비디오-거울반전 {
+  transform: scaleX(-1);
+}
+
+/* 3D 자유 회전 뷰어 커서 & 터치 제어 */
+#캔버스_3D뷰어 {
+  touch-action: none;
+  cursor: grab;
+}
+
+#캔버스_3D뷰어:active {
+  cursor: grabbing;
+}
+
+/* 스크롤바도 만화/세관 톤에 맞게 정리 */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #fef9c3;
+  border-left: 2px solid var(--외곽선);
+}
+
+::-webkit-scrollbar-thumb {
+  background: #0f172a;
+  border-radius: 9999px;
+}

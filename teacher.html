@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>교사 관리 - 입체도형 무역 세관 검수소</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛂</text></svg>" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <header class="bg-slate-900 text-white shadow-md sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-indigo-600 flex items-center justify-center text-2xl shadow">👩‍🏫</div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold text-white">교사 전용 세관 관리 센터</h1>
+          <p class="text-xs text-slate-200">배포 설정 · 학습 자료 모아보기 · 3단계 전환 & QR 발급</p>
+        </div>
+      </div>
+      <a id="링크_학생화면이동" href="./index.html" class="bg-slate-800 hover:bg-slate-700 text-white text-xs sm:text-sm font-bold px-4 py-2 rounded-xl transition">
+        🎒 학생 화면 열기
+      </a>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto p-3 sm:p-6">
+    <!-- PIN 잠금 화면 -->
+    <div id="영역_교사PIN잠금" class="max-w-md mx-auto bg-white rounded-2xl p-6 space-y-4 mt-6">
+      <div class="text-center space-y-1">
+        <div class="text-4xl">🔐</div>
+        <h2 class="text-xl font-bold text-slate-900">교사 관리 화면 인증</h2>
+        <p class="text-xs text-slate-600">교사 PIN 4자리를 입력하세요. (기본값: 1234)</p>
+      </div>
+      <input id="입력_교사PIN" type="password" maxlength="4" inputmode="numeric" placeholder="1234"
+        class="w-full text-center text-2xl tracking-[0.5em] font-bold py-3 rounded-xl border-2 border-slate-300 focus:border-indigo-600 focus:outline-none" />
+      <p id="오류_교사PIN" class="hidden text-xs text-rose-600 font-bold text-center">PIN 번호가 일치하지 않습니다.</p>
+      <button id="버튼_교사PIN확인" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm">
+        관리 화면 열기
+      </button>
+    </div>
+
+    <!-- PIN 통과 후 교사 관리 본문 -->
+    <div id="영역_교사관리본문" class="hidden bg-white rounded-2xl p-6 space-y-6">
+      <div class="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+        <button data-ttab="설정" class="탭_교사내부 px-4 py-2 rounded-xl font-bold text-xs sm:text-sm bg-slate-900 text-white">1. 배포 설정 & 시작 QR</button>
+        <button data-ttab="자료확인" class="탭_교사내부 px-4 py-2 rounded-xl font-bold text-xs sm:text-sm bg-slate-100 text-slate-700">2. 1·2단계 자료 모아보기 & 순위</button>
+        <button data-ttab="3단계전환" class="탭_교사내부 px-4 py-2 rounded-xl font-bold text-xs sm:text-sm bg-slate-100 text-slate-700">3. 3단계 전환 & 개인 QR 발급</button>
+      </div>
+
+      <!-- 탭 1: 배포 설정 & 시작 QR -->
+      <div id="교사패널_설정" class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-7 space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-2 sm:col-span-2">
+              <label for="설정_활동단위" class="text-sm font-bold text-slate-800 block">1. 활동 단위 선택</label>
+              <select id="설정_활동단위" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm font-bold">
+                <option value="모둠별">모둠별 활동</option>
+                <option value="학생 개인별">학생 개인별 활동</option>
+              </select>
+            </div>
+
+            <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-2">
+              <label for="설정_모둠수" class="text-sm font-bold text-slate-800 block">2-1. 모둠 수 직접 지정 (1~12)</label>
+              <input id="설정_모둠수" type="number" min="1" max="12" value="6" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm font-bold" />
+            </div>
+
+            <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-2">
+              <label for="설정_학생수" class="text-sm font-bold text-slate-800 block">2-2. 전체 학생 수 직접 지정 (1~40)</label>
+              <input id="설정_학생수" type="number" min="1" max="40" value="24" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm font-bold" />
+            </div>
+
+            <!-- 모둠별 학생 배정 여부 체크 + 펼쳐지는 모둠별 학생 번호 입력 영역 -->
+            <div id="영역_학생모둠배정" class="sm:col-span-2 bg-indigo-50/60 p-4 rounded-2xl border border-indigo-200 space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <label class="flex items-center gap-2.5 cursor-pointer select-none">
+                  <input id="체크_모둠별학생배정" type="checkbox" class="w-4 h-4 accent-indigo-600 rounded" />
+                  <span class="text-sm font-bold text-slate-900">모둠별 학생 배정하기</span>
+                </label>
+                <button id="버튼_순차모둠자동배정" type="button" class="hidden px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold">
+                  번호순 자동배정
+                </button>
+              </div>
+
+              <div id="토글_모둠별번호입력영역" class="hidden space-y-2.5 pt-1">
+                <p class="text-xs text-slate-600">
+                  각 모둠 옆 칸에 학생 번호를 쉼표나 범위로 입력하세요 (예: <strong class="text-slate-800">1, 2, 3, 4</strong> 또는 <strong class="text-slate-800">1~4</strong>).
+                </p>
+                <div id="목록_학생모둠배정" class="space-y-2 max-h-64 overflow-y-auto pr-1"></div>
+              </div>
+            </div>
+
+            <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-2">
+              <div class="flex justify-between">
+                <label for="설정_통과기준선" class="text-sm font-bold text-slate-800">3. 1단계 통과 기준선</label>
+                <span id="라벨_설정통과기준선" class="text-sm font-bold text-indigo-600">85%</span>
+              </div>
+              <input id="설정_통과기준선" type="range" min="80" max="90" step="1" value="85" class="w-full accent-indigo-600" />
+            </div>
+
+            <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200 space-y-2">
+              <div class="flex justify-between">
+                <label for="설정_사전학습비중" class="text-sm font-bold text-slate-800">4. 교사 사전 학습 비중</label>
+                <span id="라벨_설정사전비중" class="text-sm font-bold text-emerald-600">40%</span>
+              </div>
+              <input id="설정_사전학습비중" type="range" min="0" max="100" step="10" value="40" class="w-full accent-emerald-600" />
+            </div>
+          </div>
+
+          <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-2">
+              <span class="text-sm font-bold text-slate-800">🔐 PIN 변경:</span>
+              <input id="설정_새PIN" type="password" maxlength="4" placeholder="새 4자리" class="w-24 bg-white border border-slate-300 rounded-xl px-2.5 py-1.5 text-sm font-bold text-center" />
+              <button id="버튼_PIN변경저장" type="button" class="px-3.5 py-1.5 rounded-xl bg-slate-800 text-white text-xs font-bold">저장</button>
+            </div>
+            <button id="버튼_전체데이터초기화" type="button" class="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold">
+              🗑️ 로컬 기록 초기화
+            </button>
+          </div>
+        </div>
+
+        <div class="lg:col-span-5 bg-indigo-50/70 p-5 rounded-2xl border border-indigo-200 flex flex-col items-center text-center space-y-3">
+          <span class="text-xs font-bold bg-indigo-600 text-white px-3 py-1 rounded-full">1단계 시작 학생 QR</span>
+          <input id="입력_기준배포URL" type="url" placeholder="배포된 https:// 주소 (예: https://...vercel.app/)"
+            class="w-full bg-white border border-indigo-200 rounded-lg px-2.5 py-1.5 text-xs text-slate-800" />
+          <div id="박스_시작QR코드" class="bg-white p-3 rounded-2xl border border-indigo-200 min-h-[168px] min-w-[168px] flex items-center justify-center"></div>
+          <input id="입력_시작학생링크" type="text" readonly class="w-full bg-white text-[11px] text-slate-600 px-3 py-2 rounded-xl border border-indigo-200" />
+          <button id="버튼_시작링크복사" type="button" class="w-full py-2 rounded-xl bg-indigo-600 text-white font-bold text-xs">📋 학생 접속 링크 복사</button>
+        </div>
+      </div>
+
+      <!-- 탭 2: 1·2단계 자료 모아보기 & 순위 -->
+      <div id="교사패널_자료확인" class="hidden space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-base font-bold text-slate-900">📊 모둠/학생별 코인 순위 및 학습 장수</h3>
+          <button id="버튼_교사2단계해금" type="button" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold">
+            🚢 전체 2단계 해금하기
+          </button>
+        </div>
+        <div id="목록_참여자현황표" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+        <div id="그리드_입력자료갤러리" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-3 max-h-96 overflow-y-auto p-1"></div>
+      </div>
+
+      <!-- 탭 3: 3단계 전환 & 개인 QR -->
+      <div id="교사패널_3단계전환" class="hidden grid-cols-1 lg:grid-cols-12 gap-6">
+        <div class="lg:col-span-7 bg-purple-50/60 p-5 rounded-2xl border border-purple-200 space-y-4">
+          <h3 class="text-base font-bold text-purple-950">⚙️ 3단계 전환 설정</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="bg-white p-4 rounded-xl border border-purple-200 space-y-1.5">
+              <label for="설정_3단계활동단위" class="text-xs font-bold text-slate-700 block">3단계 활동 단위</label>
+              <select id="설정_3단계활동단위" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm font-bold">
+                <option value="모둠별">모둠별 이어가기</option>
+                <option value="학생 개인별">학생 개인별로 전환하기</option>
+              </select>
+            </div>
+            <div id="박스_3단계개인학생수" class="hidden bg-white p-4 rounded-xl border border-purple-200 space-y-1.5">
+              <label for="설정_3단계학생수" class="text-xs font-bold text-slate-700 block">전체 학생 수 (1~40)</label>
+              <input id="설정_3단계학생수" type="number" min="1" max="40" value="24" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm font-bold" />
+            </div>
+            <div class="bg-white p-4 rounded-xl border border-purple-200 space-y-1.5">
+              <label for="설정_3단계문항수" class="text-xs font-bold text-slate-700 block">차례당 문항 수</label>
+              <input id="설정_3단계문항수" type="number" min="1" max="10" value="2" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm font-bold" />
+            </div>
+          </div>
+          <button id="버튼_3단계시작확정" type="button" class="w-full py-3 rounded-xl bg-purple-600 text-white font-bold text-sm">
+            🎯 3단계 해금 & 학생 화면으로 이동 →
+          </button>
+        </div>
+
+        <div class="lg:col-span-5 bg-white p-5 rounded-2xl border border-purple-300 flex flex-col items-center text-center space-y-3">
+          <span class="text-xs font-bold bg-purple-600 text-white px-3 py-1 rounded-full">3단계 학생 기기 직통 QR</span>
+          <div id="박스_3단계QR코드" class="bg-slate-50 p-3 rounded-2xl border border-purple-200 min-h-[168px] min-w-[168px] flex items-center justify-center"></div>
+          <input id="입력_3단계학생링크" type="text" readonly class="w-full bg-slate-50 text-[11px] text-slate-600 px-3 py-2 rounded-xl border border-slate-200" />
+          <button id="버튼_3단계링크복사" type="button" class="w-full py-2 rounded-xl bg-purple-600 text-white font-bold text-xs">📋 3단계 링크 복사</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="./supabase.js"></script>
+  <script src="./teacher.js"></script>
+</body>
+</html>
