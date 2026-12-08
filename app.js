@@ -103,7 +103,7 @@
   let threeMesh = null;
   let threeAnimId = null;
   let 현재3D도형 = '원기둥';
-  let 현재3D배율 = 0.75; // 모바일 캡처 편의용 기본 크기
+  let 현재3D배율 = 0.65;
   let three드래그중 = false;
   let three이전포인터 = { x: 0, y: 0 };
   let three회전각 = { x: 0.35, y: 0.45 };
@@ -119,6 +119,11 @@
 
   let 삼단계현재문항 = null;
   let 삼단계단상선택OX = null;
+
+  function 방코드표시갱신() {
+    const 방코드El = document.getElementById('표시_방코드');
+    if (방코드El) 방코드El.textContent = 현재방코드;
+  }
 
   function 모달열기({ 아이콘 = '🤖', 제목 = '안내', 내용 = '', 확인텍스트 = '예', 취소텍스트 = '아니오', 취소표시 = true, pin모드 = false, onConfirm = null, onCancel = null }) {
     document.getElementById('모달_아이콘').textContent = 아이콘;
@@ -262,11 +267,6 @@
     }
   }
 
-  // 1·2·3단계 단위 전환에 따른 점수 적립 규칙 헬퍼
-  // - 모둠별 -> 모둠별: 3단계 점수도 모둠 코인에 반영
-  // - 학생 개인별 -> 학생 개인별: 3단계 점수도 개인 코인에 반영
-  // - 모둠별 -> 학생 개인별: 3단계 개인 풀이 점수가 배정/선택된 모둠 코인에 합산
-  // - 학생 개인별 -> 모둠별: 3단계 점수는 모둠 코인에 반영
   function 삼단계점수모둠합산여부() {
     return 앱상태.활동단위 === '모둠별' && 앱상태.삼단계설정.활동단위 === '학생 개인별';
   }
@@ -454,6 +454,7 @@
     }
   }
 
+  // 입력 모드(카메라/사진 -> 물건, 그림판 -> 그림, 3D -> 3D) 자동 연결
   function 입력소스전환(모드) {
     입력소스모드 = 모드;
     const 맵 = {
@@ -492,10 +493,10 @@
       if (웹캠스트림) {
         videoEl.classList.remove('hidden');
         대기오버레이.classList.add('hidden');
-        배지모드.textContent = '카메라 켜짐';
+        배지모드.textContent = '물건 · 카메라';
       } else {
         대기오버레이.classList.remove('hidden');
-        배지모드.textContent = '카메라 대기';
+        배지모드.textContent = '물건 · 대기';
       }
       자료유형자동선택('물건');
     } else if (모드 === '3D뷰어') {
@@ -504,7 +505,7 @@
       보조패널.classList.remove('hidden');
       ctrl3D.classList.remove('hidden');
       threeEl.classList.remove('hidden');
-      배지모드.textContent = '3D 자유회전';
+      배지모드.textContent = '3D · 자유회전';
       자료유형자동선택('3D');
       three뷰어초기화및시작();
     } else if (모드 === '그림판') {
@@ -513,7 +514,7 @@
       보조패널.classList.remove('hidden');
       ctrlDraw.classList.remove('hidden');
       canvasEl.classList.remove('hidden');
-      배지모드.textContent = '직접 그리기';
+      배지모드.textContent = '그림 · 그림판';
       자료유형자동선택('그림');
       그림판초기화(false);
     } else if (모드 === '파일') {
@@ -522,7 +523,8 @@
       보조패널.classList.remove('hidden');
       ctrlFile.classList.remove('hidden');
       canvasEl.classList.remove('hidden');
-      배지모드.textContent = '사진 파일';
+      배지모드.textContent = '물건 · 사진';
+      자료유형자동선택('물건');
     }
   }
 
@@ -552,7 +554,7 @@
       await videoEl.play();
       videoEl.classList.remove('hidden');
       document.getElementById('오버레이_카메라대기').classList.add('hidden');
-      document.getElementById('배지_입력모드').textContent = '카메라 켜짐';
+      document.getElementById('배지_입력모드').textContent = '물건 · 카메라';
       실시간판별루프시작();
     } catch (err) {
       모달열기({
@@ -598,12 +600,13 @@
     });
   }
 
-  // 1·2단계 3D 도형 크기 조절 헬퍼 (0.4 ~ 1.5)
+  // 하단 판별 오버레이에 가려지지 않도록 3D 도형 위치와 크기 적용
   function three크기적용(새배율) {
-    const 제한배율 = Math.max(0.4, Math.min(1.5, Number(새배율) || 0.75));
+    const 제한배율 = Math.max(0.4, Math.min(1.5, Number(새배율) || 0.65));
     현재3D배율 = Number(제한배율.toFixed(2));
     if (threeMesh) {
       threeMesh.scale.setScalar(현재3D배율);
+      threeMesh.position.y = 0.25;
     }
     const 슬라이더 = document.getElementById('슬라이더_3D크기');
     if (슬라이더 && Number(슬라이더.value) !== 현재3D배율) {
@@ -624,7 +627,7 @@
       threeScene.background = new THREE.Color(0x0f172a);
 
       threeCamera = new THREE.PerspectiveCamera(45, canvas.width / canvas.height, 0.1, 100);
-      threeCamera.position.set(0, 0.4, 4.4);
+      threeCamera.position.set(0, 0.35, 4.6);
 
       const ambient = new THREE.AmbientLight(0xffffff, 0.85);
       threeScene.add(ambient);
@@ -639,6 +642,7 @@
       threeRenderer.setSize(canvas.width, canvas.height, false);
 
       threeMesh = new THREE.Mesh(three지오메트리생성(현재3D도형), three재질생성(현재3D도형));
+      threeMesh.position.y = 0.25;
       threeScene.add(threeMesh);
 
       const 포인터다운 = (e) => {
@@ -1096,7 +1100,6 @@
     }
   }
 
-  // 교실 TV(교사 화면)와 학생 개인 기기 모두에 동일한 3단계 문제 표시
   function 삼단계원격문항반영() {
     if (!삼단계현재문항) return;
     const imgEl = document.getElementById('이미지_3단계문제');
@@ -1278,6 +1281,7 @@
   }
 
   function 전체UI갱신() {
+    방코드표시갱신();
     const 단위 = 앱상태.활동단위;
     const 최대번호 = 단위 === '모둠별' ? 앱상태.모둠수 : 앱상태.학생수;
     if (앱상태.현재참여자번호 > 최대번호) 앱상태.현재참여자번호 = 1;
@@ -1472,7 +1476,7 @@
         threeMesh.rotation.x = three회전각.x;
         threeMesh.rotation.y = three회전각.y;
       }
-      three크기적용(0.75);
+      three크기적용(0.65);
     };
 
     document.getElementById('버튼_3D크기축소')?.addEventListener('click', () => {
