@@ -120,6 +120,39 @@
   let 삼단계현재문항 = null;
   let 삼단계단상선택OX = null;
 
+  // '도형별 학습량 & 점수' 영역 숨김 처리
+  function 도형별학습량점수영역숨기기() {
+    const 후보ID목록 = [
+      '영역_도형별학습량점수',
+      '카드_도형별학습량점수',
+      '패널_도형별학습량점수',
+      '섹션_도형별학습량점수',
+      '박스_도형별학습량점수'
+    ];
+    후보ID목록.forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.classList.add('hidden');
+    });
+
+    document.querySelectorAll('div, section').forEach((el) => {
+      if (el.dataset.hiddenShapeSummary === '1') return;
+      const 텍스트 = (el.textContent || '').replace(/\s+/g, ' ').trim();
+      const hasHeader = 텍스트.includes('도형별 학습량 & 점수');
+      const hasShapeCounts =
+        텍스트.includes('원기둥') &&
+        텍스트.includes('원뿔') &&
+        텍스트.includes('구') &&
+        텍스트.includes('장') &&
+        텍스트.includes('점');
+      const isTooLarge = 텍스트.includes('필수 15장') || 텍스트.includes('AI테스트하기') || 텍스트.includes('카메라');
+
+      if (hasHeader && hasShapeCounts && !isTooLarge && el.children.length <= 4) {
+        el.classList.add('hidden');
+        el.dataset.hiddenShapeSummary = '1';
+      }
+    });
+  }
+
   function 방코드표시갱신() {
     const 방코드El = document.getElementById('표시_방코드');
     if (방코드El) 방코드El.textContent = 현재방코드;
@@ -441,20 +474,21 @@
         모바일넷모델 = await mobilenet.load({ version: 2, alpha: 1.0 });
       }
       AI준비완료 = !!(모바일넷모델 && knn분류기);
-      if (AI준비완료) {
+      if (AI준비완료 && 배지) {
         배지.className = 'shrink-0 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 border border-emerald-300 flex items-center gap-1.5';
         배지.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-600"></span><span>AI 시각 신경망 준비 완료</span>';
-      } else {
+      } else if (!AI준비완료) {
         throw new Error('모델 객체 미생성');
       }
     } catch (err) {
       AI준비완료 = false;
-      배지.className = 'shrink-0 px-3 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 border border-amber-300 flex items-center gap-1.5';
-      배지.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-500"></span><span>AI 오프라인/시뮬레이션 모드</span>';
+      if (배지) {
+        배지.className = 'shrink-0 px-3 py-1 rounded-full text-xs font-semibold bg-amber-100 text-amber-800 border border-amber-300 flex items-center gap-1.5';
+        배지.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-500"></span><span>AI 오프라인/시뮬레이션 모드</span>';
+      }
     }
   }
 
-  // 입력 모드(카메라/사진 -> 물건, 그림판 -> 그림, 3D -> 3D) 자동 연결
   function 입력소스전환(모드) {
     입력소스모드 = 모드;
     const 맵 = {
@@ -481,49 +515,49 @@
     const ctrlFile = document.getElementById('컨트롤_파일업로드');
     const 배지모드 = document.getElementById('배지_입력모드');
 
-    videoEl.classList.add('hidden');
-    threeEl.classList.add('hidden');
-    canvasEl.classList.add('hidden');
-    ctrl3D.classList.add('hidden');
-    ctrlDraw.classList.add('hidden');
-    ctrlFile.classList.add('hidden');
+    videoEl?.classList.add('hidden');
+    threeEl?.classList.add('hidden');
+    canvasEl?.classList.add('hidden');
+    ctrl3D?.classList.add('hidden');
+    ctrlDraw?.classList.add('hidden');
+    ctrlFile?.classList.add('hidden');
 
     if (모드 === '웹캠') {
-      보조패널.classList.add('hidden');
+      보조패널?.classList.add('hidden');
       if (웹캠스트림) {
-        videoEl.classList.remove('hidden');
-        대기오버레이.classList.add('hidden');
-        배지모드.textContent = '물건 · 카메라';
+        videoEl?.classList.remove('hidden');
+        대기오버레이?.classList.add('hidden');
+        if (배지모드) 배지모드.textContent = '물건 · 카메라';
       } else {
-        대기오버레이.classList.remove('hidden');
-        배지모드.textContent = '물건 · 대기';
+        대기오버레이?.classList.remove('hidden');
+        if (배지모드) 배지모드.textContent = '물건 · 대기';
       }
       자료유형자동선택('물건');
     } else if (모드 === '3D뷰어') {
       웹캠끄기();
-      대기오버레이.classList.add('hidden');
-      보조패널.classList.remove('hidden');
-      ctrl3D.classList.remove('hidden');
-      threeEl.classList.remove('hidden');
-      배지모드.textContent = '3D · 자유회전';
+      대기오버레이?.classList.add('hidden');
+      보조패널?.classList.remove('hidden');
+      ctrl3D?.classList.remove('hidden');
+      threeEl?.classList.remove('hidden');
+      if (배지모드) 배지모드.textContent = '3D · 자유회전';
       자료유형자동선택('3D');
       three뷰어초기화및시작();
     } else if (모드 === '그림판') {
       웹캠끄기();
-      대기오버레이.classList.add('hidden');
-      보조패널.classList.remove('hidden');
-      ctrlDraw.classList.remove('hidden');
-      canvasEl.classList.remove('hidden');
-      배지모드.textContent = '그림 · 그림판';
+      대기오버레이?.classList.add('hidden');
+      보조패널?.classList.remove('hidden');
+      ctrlDraw?.classList.remove('hidden');
+      canvasEl?.classList.remove('hidden');
+      if (배지모드) 배지모드.textContent = '그림 · 그림판';
       자료유형자동선택('그림');
       그림판초기화(false);
     } else if (모드 === '파일') {
       웹캠끄기();
-      대기오버레이.classList.add('hidden');
-      보조패널.classList.remove('hidden');
-      ctrlFile.classList.remove('hidden');
-      canvasEl.classList.remove('hidden');
-      배지모드.textContent = '물건 · 사진';
+      대기오버레이?.classList.add('hidden');
+      보조패널?.classList.remove('hidden');
+      ctrlFile?.classList.remove('hidden');
+      canvasEl?.classList.remove('hidden');
+      if (배지모드) 배지모드.textContent = '물건 · 사진';
       자료유형자동선택('물건');
     }
   }
@@ -550,11 +584,14 @@
         audio: false
       });
       const videoEl = document.getElementById('비디오_웹캠');
-      videoEl.srcObject = 웹캠스트림;
-      await videoEl.play();
-      videoEl.classList.remove('hidden');
-      document.getElementById('오버레이_카메라대기').classList.add('hidden');
-      document.getElementById('배지_입력모드').textContent = '물건 · 카메라';
+      if (videoEl) {
+        videoEl.srcObject = 웹캠스트림;
+        await videoEl.play();
+        videoEl.classList.remove('hidden');
+      }
+      document.getElementById('오버레이_카메라대기')?.classList.add('hidden');
+      const 배지모드 = document.getElementById('배지_입력모드');
+      if (배지모드) 배지모드.textContent = '물건 · 카메라';
       실시간판별루프시작();
     } catch (err) {
       모달열기({
@@ -600,7 +637,6 @@
     });
   }
 
-  // 하단 판별 오버레이에 가려지지 않도록 3D 도형 위치와 크기 적용
   function three크기적용(새배율) {
     const 제한배율 = Math.max(0.4, Math.min(1.5, Number(새배율) || 0.65));
     현재3D배율 = Number(제한배율.toFixed(2));
@@ -915,18 +951,20 @@
       const 확신El = document.getElementById('텍스트_판별확신도');
 
       if (판정.label !== '대기 중') {
-        오버레이.classList.remove('hidden');
-        결과El.textContent = 판정.label;
-        확신El.textContent = `${판정.confidence}%`;
+        오버레이?.classList.remove('hidden');
+        if (결과El) 결과El.textContent = 판정.label;
+        if (확신El) 확신El.textContent = `${판정.confidence}%`;
       } else {
-        오버레이.classList.add('hidden');
+        오버레이?.classList.add('hidden');
       }
 
       if (일단계테스트활성) {
         일단계현재예측도형 = 판정.label;
         일단계현재예측확률 = 판정.confidence;
-        document.getElementById('텍스트_1단계테스트판별').textContent =
-          판정.label === '대기 중' ? '사물을 비춰주세요' : `${판정.label} (${판정.confidence}%)`;
+        const txt1 = document.getElementById('텍스트_1단계테스트판별');
+        if (txt1) {
+          txt1.textContent = 판정.label === '대기 중' ? '사물을 비춰주세요' : `${판정.label} (${판정.confidence}%)`;
+        }
       }
 
       if (이단계검수활성) {
@@ -939,27 +977,33 @@
   function 일단계테스트시작() {
     일단계테스트활성 = true;
     일단계테스트통계 = { 맞음: 0, 틀림: 0 };
-    document.getElementById('카운트_1단계맞음').textContent = '0';
-    document.getElementById('카운트_1단계틀림').textContent = '0';
-    document.getElementById('영역_1단계오답교정').classList.add('hidden');
-    document.getElementById('영역_1단계결과').classList.add('hidden');
-    document.getElementById('영역_1단계테스트').classList.remove('hidden');
+    const 맞음El = document.getElementById('카운트_1단계맞음');
+    const 틀림El = document.getElementById('카운트_1단계틀림');
+    if (맞음El) 맞음El.textContent = '0';
+    if (틀림El) 틀림El.textContent = '0';
+    document.getElementById('영역_1단계오답교정')?.classList.add('hidden');
+    document.getElementById('영역_1단계결과')?.classList.add('hidden');
+    document.getElementById('영역_1단계테스트')?.classList.remove('hidden');
     실시간판별루프시작();
   }
 
   function 일단계테스트종료() {
     일단계테스트활성 = false;
-    document.getElementById('영역_1단계테스트').classList.add('hidden');
-    document.getElementById('영역_1단계오답교정').classList.add('hidden');
+    document.getElementById('영역_1단계테스트')?.classList.add('hidden');
+    document.getElementById('영역_1단계오답교정')?.classList.add('hidden');
 
     const 총시도 = 일단계테스트통계.맞음 + 일단계테스트통계.틀림;
     const 사전보정 = Math.round((앱상태.사전학습비중 || 0) * 0.15);
     const 원시율 = 총시도 > 0 ? Math.round((일단계테스트통계.맞음 / 총시도) * 100) : 0;
     const 최종인식률 = 총시도 > 0 ? Math.min(100, 원시율 + 사전보정) : 0;
 
-    document.getElementById('텍스트_1단계결과요약').textContent =
-      `맞은 개수 ${일단계테스트통계.맞음}개 / 틀린 개수 ${일단계테스트통계.틀림}개 (사전학습 가산 +${사전보정}%p 반영)`;
-    document.getElementById('텍스트_1단계인식률').textContent = `${최종인식률}%`;
+    const 요약El = document.getElementById('텍스트_1단계결과요약');
+    const 인식률El = document.getElementById('텍스트_1단계인식률');
+    if (요약El) {
+      요약El.textContent =
+        `맞은 개수 ${일단계테스트통계.맞음}개 / 틀린 개수 ${일단계테스트통계.틀림}개 (사전학습 가산 +${사전보정}%p 반영)`;
+    }
+    if (인식률El) 인식률El.textContent = `${최종인식률}%`;
 
     const 메시지El = document.getElementById('메시지_1단계합격여부');
     const 추가학습Btn = document.getElementById('버튼_추가학습시키기');
@@ -970,28 +1014,33 @@
     if (합격여부) {
       앱상태.단계해금.이단계 = true;
       로컬저장하기();
-      메시지El.className = 'p-3.5 rounded-xl text-sm font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200';
-      메시지El.textContent = `🎉 통과 기준선(${앱상태.통과기준선}%)을 달성했습니다! 2단계 AI 세관원 교차 검수로 넘어갈 수 있습니다.`;
-      추가학습Btn.classList.add('hidden');
-      이단계Btn.classList.remove('hidden');
-      교사보고Btn.classList.add('hidden');
+      if (메시지El) {
+        메시지El.className = 'p-3.5 rounded-xl text-sm font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200';
+        메시지El.textContent = `🎉 통과 기준선(${앱상태.통과기준선}%)을 달성했습니다! 2단계 AI 세관원 교차 검수로 넘어갈 수 있습니다.`;
+      }
+      추가학습Btn?.classList.add('hidden');
+      이단계Btn?.classList.remove('hidden');
+      교사보고Btn?.classList.add('hidden');
     } else {
-      메시지El.className = 'p-3.5 rounded-xl text-sm font-semibold bg-amber-50 text-amber-900 border border-amber-200';
-      메시지El.textContent = `아직 통과 기준선(${앱상태.통과기준선}%)에 도달하지 못했습니다. [추가학습시키기]로 샘플을 더 늘려 보세요!`;
-      추가학습Btn.classList.remove('hidden');
-      이단계Btn.classList.add('hidden');
-      교사보고Btn.classList.remove('hidden');
+      if (메시지El) {
+        메시지El.className = 'p-3.5 rounded-xl text-sm font-semibold bg-amber-50 text-amber-900 border border-amber-200';
+        메시지El.textContent = `아직 통과 기준선(${앱상태.통과기준선}%)에 도달하지 못했습니다. [추가학습시키기]로 샘플을 더 늘려 보세요!`;
+      }
+      추가학습Btn?.classList.remove('hidden');
+      이단계Btn?.classList.add('hidden');
+      교사보고Btn?.classList.remove('hidden');
     }
 
-    document.getElementById('영역_1단계결과').classList.remove('hidden');
+    document.getElementById('영역_1단계결과')?.classList.remove('hidden');
     전체UI갱신();
   }
 
   function 이단계통관화면갱신(예측도형, 확신도) {
-    const 담당국가 = document.getElementById('선택_담당국가').value;
+    const 담당국가 = document.getElementById('선택_담당국가')?.value;
     const 박스 = document.getElementById('박스_통관판정결과');
     const 스탬프 = document.getElementById('배지_통관스탬프');
     const 문구 = document.getElementById('텍스트_통관안내문구');
+    if (!박스 || !스탬프 || !문구) return;
 
     if (!예측도형 || 예측도형 === '대기 중') {
       박스.className = 'rounded-2xl p-5 border-2 border-slate-300 bg-slate-50 text-center space-y-2 relative overflow-hidden';
@@ -1018,28 +1067,33 @@
   function 이단계검수시작() {
     이단계검수활성 = true;
     이단계검수통계 = { 맞음: 0, 틀림: 0 };
-    document.getElementById('카운트_2단계맞음').textContent = '0';
-    document.getElementById('카운트_2단계틀림').textContent = '0';
-    document.getElementById('영역_2단계오답교정').classList.add('hidden');
-    document.getElementById('영역_2단계최종결과').classList.add('hidden');
-    document.getElementById('영역_2단계시작전').classList.add('hidden');
-    document.getElementById('영역_2단계진행중').classList.remove('hidden');
+    const 맞음El = document.getElementById('카운트_2단계맞음');
+    const 틀림El = document.getElementById('카운트_2단계틀림');
+    if (맞음El) 맞음El.textContent = '0';
+    if (틀림El) 틀림El.textContent = '0';
+    document.getElementById('영역_2단계오답교정')?.classList.add('hidden');
+    document.getElementById('영역_2단계최종결과')?.classList.add('hidden');
+    document.getElementById('영역_2단계시작전')?.classList.add('hidden');
+    document.getElementById('영역_2단계진행중')?.classList.remove('hidden');
     실시간판별루프시작();
   }
 
   function 이단계검수종료() {
     이단계검수활성 = false;
-    document.getElementById('영역_2단계진행중').classList.add('hidden');
-    document.getElementById('영역_2단계오답교정').classList.add('hidden');
+    document.getElementById('영역_2단계진행중')?.classList.add('hidden');
+    document.getElementById('영역_2단계오답교정')?.classList.add('hidden');
 
     const 총건수 = 이단계검수통계.맞음 + 이단계검수통계.틀림;
     const 인식률 = 총건수 > 0 ? Math.round((이단계검수통계.맞음 / 총건수) * 100) : 0;
     const 주체 = 현재주체데이터();
 
-    document.getElementById('결과_2단계총건수').textContent = `${총건수}건`;
-    document.getElementById('결과_2단계인식률').textContent = `${인식률}%`;
-    document.getElementById('결과_2단계최종코인').textContent = `${주체.코인} 코인`;
-    document.getElementById('영역_2단계최종결과').classList.remove('hidden');
+    const 총건수El = document.getElementById('결과_2단계총건수');
+    const 인식률El = document.getElementById('결과_2단계인식률');
+    const 코인El = document.getElementById('결과_2단계최종코인');
+    if (총건수El) 총건수El.textContent = `${총건수}건`;
+    if (인식률El) 인식률El.textContent = `${인식률}%`;
+    if (코인El) 코인El.textContent = `${주체.코인} 코인`;
+    document.getElementById('영역_2단계최종결과')?.classList.remove('hidden');
     전체UI갱신();
   }
 
@@ -1048,19 +1102,23 @@
     const 단상컨테이너 = document.getElementById('목록_교과서이유체크박스');
     const 자리컨테이너 = document.getElementById('목록_자리학생이유체크');
 
-    단상컨테이너.innerHTML = 기준목록.map((item) => `
-      <label class="flex items-start gap-2 cursor-pointer bg-slate-800/70 p-2 rounded-lg border border-slate-700">
-        <input type="checkbox" value="${item.text}" class="체크_단상교과서이유 mt-0.5 accent-rose-500" />
-        <span>${item.text}</span>
-      </label>
-    `).join('');
+    if (단상컨테이너) {
+      단상컨테이너.innerHTML = 기준목록.map((item) => `
+        <label class="flex items-start gap-2 cursor-pointer bg-slate-800/70 p-2 rounded-lg border border-slate-700">
+          <input type="checkbox" value="${item.text}" class="체크_단상교과서이유 mt-0.5 accent-rose-500" />
+          <span>${item.text}</span>
+        </label>
+      `).join('');
+    }
 
-    자리컨테이너.innerHTML = 기준목록.map((item) => `
-      <label class="flex items-start gap-2 cursor-pointer bg-white p-1.5 rounded border border-slate-200">
-        <input type="checkbox" value="${item.text}" class="체크_자리학생이유 mt-0.5 accent-indigo-600" />
-        <span>${item.text}</span>
-      </label>
-    `).join('');
+    if (자리컨테이너) {
+      자리컨테이너.innerHTML = 기준목록.map((item) => `
+        <label class="flex items-start gap-2 cursor-pointer bg-white p-1.5 rounded border border-slate-200">
+          <input type="checkbox" value="${item.text}" class="체크_자리학생이유 mt-0.5 accent-indigo-600" />
+          <span>${item.text}</span>
+        </label>
+      `).join('');
+    }
   }
 
   async function 삼단계문제출제하기(출제도형) {
@@ -1236,21 +1294,24 @@
     }
     목록.sort((a, b) => b.코인 - a.코인);
 
-    const 메달 = ['🥇', '🥈', '🥉'];
-    document.getElementById('테이블_최종점수공개').innerHTML = 목록.map((item, idx) => `
-      <div class="bg-slate-800 border ${idx === 0 ? 'border-amber-400' : 'border-slate-700'} rounded-2xl p-4 flex items-center justify-between">
-        <div class="flex items-center gap-2.5">
-          <span class="text-2xl">${메달[idx] || `${idx + 1}위`}</span>
-          <div>
-            <div class="font-bold text-base text-white">${item.라벨}</div>
-            <div class="text-xs text-slate-400">${idx + 1}등</div>
+    const 순위컨테이너 = document.getElementById('테이블_최종점수공개');
+    if (순위컨테이너) {
+      const 메달 = ['🥇', '🥈', '🥉'];
+      순위컨테이너.innerHTML = 목록.map((item, idx) => `
+        <div class="bg-slate-800 border ${idx === 0 ? 'border-amber-400' : 'border-slate-700'} rounded-2xl p-4 flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <span class="text-2xl">${메달[idx] || `${idx + 1}위`}</span>
+            <div>
+              <div class="font-bold text-base text-white">${item.라벨}</div>
+              <div class="text-xs text-slate-400">${idx + 1}등</div>
+            </div>
           </div>
+          <div class="text-lg font-bold text-amber-300">🪙 ${item.코인} 코인</div>
         </div>
-        <div class="text-lg font-bold text-amber-300">🪙 ${item.코인} 코인</div>
-      </div>
-    `).join('');
+      `).join('');
+    }
 
-    document.getElementById('영역_3단계최종순위').classList.remove('hidden');
+    document.getElementById('영역_3단계최종순위')?.classList.remove('hidden');
   }
 
   function 단계전환(목표단계) {
@@ -1282,46 +1343,61 @@
 
   function 전체UI갱신() {
     방코드표시갱신();
+    도형별학습량점수영역숨기기();
+
     const 단위 = 앱상태.활동단위;
     const 최대번호 = 단위 === '모둠별' ? 앱상태.모둠수 : 앱상태.학생수;
     if (앱상태.현재참여자번호 > 최대번호) 앱상태.현재참여자번호 = 1;
 
-    document.getElementById('표시_활동단위배지').textContent = 단위 === '모둠별' ? '모둠별' : '개인별';
+    const 단위배지 = document.getElementById('표시_활동단위배지');
+    if (단위배지) 단위배지.textContent = 단위 === '모둠별' ? '모둠별' : '개인별';
+
     const 번호셀렉트 = document.getElementById('선택_참여자번호');
-    번호셀렉트.innerHTML = '';
-    for (let i = 1; i <= 최대번호; i++) {
-      const opt = document.createElement('option');
-      opt.value = i;
-      opt.textContent = 현재주체라벨가져오기(단위, i);
-      if (i === 앱상태.현재참여자번호) opt.selected = true;
-      번호셀렉트.appendChild(opt);
+    if (번호셀렉트) {
+      번호셀렉트.innerHTML = '';
+      for (let i = 1; i <= 최대번호; i++) {
+        const opt = document.createElement('option');
+        opt.value = i;
+        opt.textContent = 현재주체라벨가져오기(단위, i);
+        if (i === 앱상태.현재참여자번호) opt.selected = true;
+        번호셀렉트.appendChild(opt);
+      }
     }
 
     const 주체 = 현재주체데이터();
-    document.getElementById('표시_무역코인').textContent = `${주체.코인} 코인`;
-    document.getElementById('표시_통과기준선').textContent = `${앱상태.통과기준선}%`;
-    document.getElementById('표시_사전비중').textContent = `${앱상태.사전학습비중}%`;
+    const 코인표시 = document.getElementById('표시_무역코인');
+    const 기준표시 = document.getElementById('표시_통과기준선');
+    const 비중표시 = document.getElementById('표시_사전비중');
+    if (코인표시) 코인표시.textContent = `${주체.코인} 코인`;
+    if (기준표시) 기준표시.textContent = `${앱상태.통과기준선}%`;
+    if (비중표시) 비중표시.textContent = `${앱상태.사전학습비중}%`;
 
     const 탭1 = document.getElementById('탭_1단계');
     const 탭2 = document.getElementById('탭_2단계');
     const 탭3 = document.getElementById('탭_3단계');
 
-    탭1.className = `px-4 py-2 rounded-xl font-bold text-xs sm:text-sm transition ${앱상태.현재단계 === 1 ? 'bg-indigo-600 text-white shadow-sm' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`;
-
-    if (앱상태.단계해금.이단계) {
-      탭2.disabled = false;
-      탭2.className = `px-4 py-2 rounded-xl font-bold text-xs sm:text-sm transition ${앱상태.현재단계 === 2 ? 'bg-emerald-600 text-white shadow-sm' : 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'}`;
-    } else {
-      탭2.disabled = true;
-      탭2.className = 'px-4 py-2 rounded-xl font-bold text-xs sm:text-sm bg-slate-100 text-slate-400 cursor-not-allowed transition';
+    if (탭1) {
+      탭1.className = `px-4 py-2 rounded-xl font-bold text-xs sm:text-sm transition ${앱상태.현재단계 === 1 ? 'bg-indigo-600 text-white shadow-sm' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`;
     }
 
-    if (앱상태.단계해금.삼단계) {
-      탭3.disabled = false;
-      탭3.className = `px-4 py-2 rounded-xl font-bold text-xs sm:text-sm transition ${앱상태.현재단계 === 3 ? 'bg-purple-600 text-white shadow-sm' : 'bg-purple-50 text-purple-700 border border-purple-200 hover:bg-purple-100'}`;
-    } else {
-      탭3.disabled = true;
-      탭3.className = 'px-4 py-2 rounded-xl font-bold text-xs sm:text-sm bg-slate-100 text-slate-400 cursor-not-allowed transition';
+    if (탭2) {
+      if (앱상태.단계해금.이단계) {
+        탭2.disabled = false;
+        탭2.className = `px-4 py-2 rounded-xl font-bold text-xs sm:text-sm transition ${앱상태.현재단계 === 2 ? 'bg-emerald-600 text-white shadow-sm' : 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'}`;
+      } else {
+        탭2.disabled = true;
+        탭2.className = 'px-4 py-2 rounded-xl font-bold text-xs sm:text-sm bg-slate-100 text-slate-400 cursor-not-allowed transition';
+      }
+    }
+
+    if (탭3) {
+      if (앱상태.단계해금.삼단계) {
+        탭3.disabled = false;
+        탭3.className = `px-4 py-2 rounded-xl font-bold text-xs sm:text-sm transition ${앱상태.현재단계 === 3 ? 'bg-purple-600 text-white shadow-sm' : 'bg-purple-50 text-purple-700 border border-purple-200 hover:bg-purple-100'}`;
+      } else {
+        탭3.disabled = true;
+        탭3.className = 'px-4 py-2 rounded-xl font-bold text-xs sm:text-sm bg-slate-100 text-slate-400 cursor-not-allowed transition';
+      }
     }
 
     const 그리드12 = document.getElementById('그리드_1_2단계');
@@ -1330,18 +1406,20 @@
     const 패널3 = document.getElementById('패널_3단계');
 
     if (앱상태.현재단계 === 3 && 앱상태.단계해금.삼단계) {
-      그리드12.classList.add('hidden');
-      패널3.classList.remove('hidden');
+      그리드12?.classList.add('hidden');
+      패널3?.classList.remove('hidden');
 
       const 삼단위 = 앱상태.삼단계설정.활동단위;
       const 삼최대 = 삼단위 === '모둠별' ? 앱상태.모둠수 : 앱상태.학생수;
       const 동시셀렉트 = document.getElementById('선택_동시참여자');
-      동시셀렉트.innerHTML = '';
-      for (let i = 1; i <= 삼최대; i++) {
-        const opt = document.createElement('option');
-        opt.value = i;
-        opt.textContent = 현재주체라벨가져오기(삼단위, i);
-        동시셀렉트.appendChild(opt);
+      if (동시셀렉트) {
+        동시셀렉트.innerHTML = '';
+        for (let i = 1; i <= 삼최대; i++) {
+          const opt = document.createElement('option');
+          opt.value = i;
+          opt.textContent = 현재주체라벨가져오기(삼단위, i);
+          동시셀렉트.appendChild(opt);
+        }
       }
       동시참여모둠셀렉트갱신(1);
       if (삼단계현재문항) {
@@ -1350,10 +1428,10 @@
         동시제출목록갱신();
       }
     } else {
-      그리드12.classList.remove('hidden');
-      패널3.classList.add('hidden');
-      패널1.classList.toggle('hidden', 앱상태.현재단계 !== 1);
-      패널2.classList.toggle('hidden', 앱상태.현재단계 !== 2);
+      그리드12?.classList.remove('hidden');
+      패널3?.classList.add('hidden');
+      패널1?.classList.toggle('hidden', 앱상태.현재단계 !== 1);
+      패널2?.classList.toggle('hidden', 앱상태.현재단계 !== 2);
     }
 
     const 원기둥완료 = 도형필수학습완료여부(주체, '원기둥');
@@ -1363,8 +1441,10 @@
     ['원기둥', '원뿔', '구'].forEach((s) => {
       const 총장수 = 도형총학습장수가져오기(주체, s);
       const 점수 = 도형학습점수동기화(주체, s);
-      document.getElementById(`카운트_${s}`).textContent = `${총장수}장`;
-      document.getElementById(`점수_${s}`).textContent = `+${점수}점`;
+      const 카운트El = document.getElementById(`카운트_${s}`);
+      const 점수El = document.getElementById(`점수_${s}`);
+      if (카운트El) 카운트El.textContent = `${총장수}장`;
+      if (점수El) 점수El.textContent = `+${점수}점`;
 
       입력유형목록.forEach((유형) => {
         const 장수 = 도형유형별장수가져오기(주체, s, 유형);
@@ -1386,66 +1466,102 @@
     const 카드원뿔 = document.getElementById('카드_학습_원뿔');
     const 카드구 = document.getElementById('카드_학습_구');
 
-    document.getElementById('상태_원기둥').textContent = 원기둥완료 ? '✅ 필수 15장 완료' : '진행 중';
-    btn원기둥.disabled = false;
-    btn원기둥.className = 'w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm shadow-sm transition';
-
-    if (원뿔열림) {
-      카드원뿔.className = 'rounded-2xl p-4 border-2 border-amber-400 bg-amber-50/40 flex flex-col justify-between space-y-3';
-      document.getElementById('상태_원뿔').textContent = 원뿔완료 ? '✅ 필수 15장 완료' : '학습 가능';
-      document.getElementById('상태_원뿔').className = 'text-xs font-bold text-amber-700';
-      btn원뿔.disabled = false;
-      btn원뿔.className = 'w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-900 font-bold text-sm shadow-sm transition';
-    } else {
-      카드원뿔.className = 'rounded-2xl p-4 border-2 border-slate-200 bg-slate-50 opacity-75 flex flex-col justify-between space-y-3';
-      document.getElementById('상태_원뿔').textContent = '🔒 잠금';
-      document.getElementById('상태_원뿔').className = 'text-xs font-bold text-slate-500';
-      btn원뿔.disabled = true;
-      btn원뿔.className = 'w-full py-2.5 rounded-xl bg-slate-300 text-slate-500 font-bold text-sm cursor-not-allowed transition';
+    const 상태원기둥 = document.getElementById('상태_원기둥');
+    if (상태원기둥) 상태원기둥.textContent = 원기둥완료 ? '✅ 필수 15장 완료' : '진행 중';
+    if (btn원기둥) {
+      btn원기둥.disabled = false;
+      btn원기둥.className = 'w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm shadow-sm transition';
     }
 
-    if (구열림) {
-      카드구.className = 'rounded-2xl p-4 border-2 border-sky-500 bg-sky-50/40 flex flex-col justify-between space-y-3';
-      document.getElementById('상태_구').textContent = 구완료 ? '✅ 필수 15장 완료' : '학습 가능';
-      document.getElementById('상태_구').className = 'text-xs font-bold text-sky-700';
-      btn구.disabled = false;
-      btn구.className = 'w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-sm shadow-sm transition';
+    const 상태원뿔 = document.getElementById('상태_원뿔');
+    if (원뿔열림) {
+      if (카드원뿔) 카드원뿔.className = 'rounded-2xl p-4 border-2 border-amber-400 bg-amber-50/40 flex flex-col justify-between space-y-3';
+      if (상태원뿔) {
+        상태원뿔.textContent = 원뿔완료 ? '✅ 필수 15장 완료' : '학습 가능';
+        상태원뿔.className = 'text-xs font-bold text-amber-700';
+      }
+      if (btn원뿔) {
+        btn원뿔.disabled = false;
+        btn원뿔.className = 'w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-900 font-bold text-sm shadow-sm transition';
+      }
     } else {
-      카드구.className = 'rounded-2xl p-4 border-2 border-slate-200 bg-slate-50 opacity-75 flex flex-col justify-between space-y-3';
-      document.getElementById('상태_구').textContent = '🔒 잠금';
-      document.getElementById('상태_구').className = 'text-xs font-bold text-slate-500';
-      btn구.disabled = true;
-      btn구.className = 'w-full py-2.5 rounded-xl bg-slate-300 text-slate-500 font-bold text-sm cursor-not-allowed transition';
+      if (카드원뿔) 카드원뿔.className = 'rounded-2xl p-4 border-2 border-slate-200 bg-slate-50 opacity-75 flex flex-col justify-between space-y-3';
+      if (상태원뿔) {
+        상태원뿔.textContent = '🔒 잠금';
+        상태원뿔.className = 'text-xs font-bold text-slate-500';
+      }
+      if (btn원뿔) {
+        btn원뿔.disabled = true;
+        btn원뿔.className = 'w-full py-2.5 rounded-xl bg-slate-300 text-slate-500 font-bold text-sm cursor-not-allowed transition';
+      }
+    }
+
+    const 상태구 = document.getElementById('상태_구');
+    if (구열림) {
+      if (카드구) 카드구.className = 'rounded-2xl p-4 border-2 border-sky-500 bg-sky-50/40 flex flex-col justify-between space-y-3';
+      if (상태구) {
+        상태구.textContent = 구완료 ? '✅ 필수 15장 완료' : '학습 가능';
+        상태구.className = 'text-xs font-bold text-sky-700';
+      }
+      if (btn구) {
+        btn구.disabled = false;
+        btn구.className = 'w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-sm shadow-sm transition';
+      }
+    } else {
+      if (카드구) 카드구.className = 'rounded-2xl p-4 border-2 border-slate-200 bg-slate-50 opacity-75 flex flex-col justify-between space-y-3';
+      if (상태구) {
+        상태구.textContent = '🔒 잠금';
+        상태구.className = 'text-xs font-bold text-slate-500';
+      }
+      if (btn구) {
+        btn구.disabled = true;
+        btn구.className = 'w-full py-2.5 rounded-xl bg-slate-300 text-slate-500 font-bold text-sm cursor-not-allowed transition';
+      }
     }
 
     const 테스트버튼 = document.getElementById('버튼_AI테스트하기');
-    if (전체필수완료) {
-      테스트버튼.disabled = false;
-      테스트버튼.className = 'px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm shadow transition shrink-0';
-    } else {
-      테스트버튼.disabled = true;
-      테스트버튼.className = 'px-4 py-2.5 rounded-xl bg-slate-200 text-slate-400 cursor-not-allowed font-bold text-sm transition shrink-0';
+    if (테스트버튼) {
+      if (전체필수완료) {
+        테스트버튼.disabled = false;
+        테스트버튼.className = 'px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm shadow transition shrink-0';
+      } else {
+        테스트버튼.disabled = true;
+        테스트버튼.className = 'px-4 py-2.5 rounded-xl bg-slate-200 text-slate-400 cursor-not-allowed font-bold text-sm transition shrink-0';
+      }
     }
   }
 
   function 이벤트연결() {
-    document.getElementById('선택_참여자번호').onchange = (e) => {
-      앱상태.현재참여자번호 = parseInt(e.target.value, 10) || 1;
-      주체데이터보장(앱상태.활동단위, 앱상태.현재참여자번호);
-      로컬저장하기();
-      전체UI갱신();
-    };
+    const 번호셀렉트 = document.getElementById('선택_참여자번호');
+    if (번호셀렉트) {
+      번호셀렉트.onchange = (e) => {
+        앱상태.현재참여자번호 = parseInt(e.target.value, 10) || 1;
+        주체데이터보장(앱상태.활동단위, 앱상태.현재참여자번호);
+        로컬저장하기();
+        전체UI갱신();
+      };
+    }
 
-    document.getElementById('탭_1단계').onclick = () => 단계전환(1);
-    document.getElementById('탭_2단계').onclick = () => 단계전환(2);
-    document.getElementById('탭_3단계').onclick = () => 단계전환(3);
+    const 탭1 = document.getElementById('탭_1단계');
+    const 탭2 = document.getElementById('탭_2단계');
+    const 탭3 = document.getElementById('탭_3단계');
+    if (탭1) 탭1.onclick = () => 단계전환(1);
+    if (탭2) 탭2.onclick = () => 단계전환(2);
+    if (탭3) 탭3.onclick = () => 단계전환(3);
 
-    document.getElementById('소스_웹캠').onclick = () => 웹캠켜기();
-    document.getElementById('소스_3D뷰어').onclick = () => 입력소스전환('3D뷰어');
-    document.getElementById('소스_그림판').onclick = () => 입력소스전환('그림판');
-    document.getElementById('소스_파일').onclick = () => 입력소스전환('파일');
-    document.getElementById('버튼_카메라즉시켜기').onclick = () => 웹캠켜기();
-    document.getElementById('버튼_3D바로열기').onclick = () => 입력소스전환('3D뷰어');
+    const 소스웹캠 = document.getElementById('소스_웹캠');
+    const 소스3D = document.getElementById('소스_3D뷰어');
+    const 소스그림 = document.getElementById('소스_그림판');
+    const 소스파일 = document.getElementById('소스_파일');
+    if (소스웹캠) 소스웹캠.onclick = () => 웹캠켜기();
+    if (소스3D) 소스3D.onclick = () => 입력소스전환('3D뷰어');
+    if (소스그림) 소스그림.onclick = () => 입력소스전환('그림판');
+    if (소스파일) 소스파일.onclick = () => 입력소스전환('파일');
+
+    const 카메라즉시Btn = document.getElementById('버튼_카메라즉시켜기');
+    const 바로3DBtn = document.getElementById('버튼_3D바로열기');
+    if (카메라즉시Btn) 카메라즉시Btn.onclick = () => 웹캠켜기();
+    if (바로3DBtn) 바로3DBtn.onclick = () => 입력소스전환('3D뷰어');
 
     document.querySelectorAll('.버튼_자료유형선택').forEach((btn) => {
       btn.onclick = () => 자료유형자동선택(btn.dataset.type);
@@ -1458,26 +1574,32 @@
       };
     });
 
-    document.getElementById('버튼_3D대각선회전').onclick = () => {
-      if (입력소스모드 !== '3D뷰어') 입력소스전환('3D뷰어');
-      three회전각 = {
-        x: (Math.random() - 0.5) * Math.PI * 1.4,
-        y: (Math.random() - 0.5) * Math.PI * 2
+    const 대각선회전Btn = document.getElementById('버튼_3D대각선회전');
+    if (대각선회전Btn) {
+      대각선회전Btn.onclick = () => {
+        if (입력소스모드 !== '3D뷰어') 입력소스전환('3D뷰어');
+        three회전각 = {
+          x: (Math.random() - 0.5) * Math.PI * 1.4,
+          y: (Math.random() - 0.5) * Math.PI * 2
+        };
+        if (threeMesh) {
+          threeMesh.rotation.x = three회전각.x;
+          threeMesh.rotation.y = three회전각.y;
+        }
       };
-      if (threeMesh) {
-        threeMesh.rotation.x = three회전각.x;
-        threeMesh.rotation.y = three회전각.y;
-      }
-    };
+    }
 
-    document.getElementById('버튼_3D각도초기화').onclick = () => {
-      three회전각 = { x: 0.25, y: 0.35 };
-      if (threeMesh) {
-        threeMesh.rotation.x = three회전각.x;
-        threeMesh.rotation.y = three회전각.y;
-      }
-      three크기적용(0.65);
-    };
+    const 각도초기화Btn = document.getElementById('버튼_3D각도초기화');
+    if (각도초기화Btn) {
+      각도초기화Btn.onclick = () => {
+        three회전각 = { x: 0.25, y: 0.35 };
+        if (threeMesh) {
+          threeMesh.rotation.x = three회전각.x;
+          threeMesh.rotation.y = three회전각.y;
+        }
+        three크기적용(0.65);
+      };
+    }
 
     document.getElementById('버튼_3D크기축소')?.addEventListener('click', () => {
       if (입력소스모드 !== '3D뷰어') 입력소스전환('3D뷰어');
@@ -1494,50 +1616,67 @@
       three크기적용(parseFloat(e.target.value));
     });
 
-    document.getElementById('버튼_그림판지우기').onclick = () => 그림판초기화(true);
+    const 그림지우기Btn = document.getElementById('버튼_그림판지우기');
+    if (그림지우기Btn) 그림지우기Btn.onclick = () => 그림판초기화(true);
 
-    document.getElementById('입력_이미지파일').onchange = (e) => {
-      const file = e.target.files && e.target.files[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = (ev) => {
-        const img = new Image();
-        img.onload = () => {
-          const canvas = document.getElementById('캔버스_입력');
-          const ctx = canvas.getContext('2d');
-          ctx.fillStyle = '#0f172a';
-          ctx.fillRect(0, 0, canvas.width, canvas.height);
-          const scale = Math.min(canvas.width / img.width, canvas.height / img.height);
-          const w = img.width * scale;
-          const h = img.height * scale;
-          ctx.drawImage(img, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h);
-          실시간판별루프시작();
+    const 이미지파일Input = document.getElementById('입력_이미지파일');
+    if (이미지파일Input) {
+      이미지파일Input.onchange = (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.getElementById('캔버스_입력');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            const scale = Math.min(canvas.width / img.width, canvas.height / img.height);
+            const w = img.width * scale;
+            const h = img.height * scale;
+            ctx.drawImage(img, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h);
+            실시간판별루프시작();
+          };
+          img.src = ev.target.result;
         };
-        img.src = ev.target.result;
+        reader.readAsDataURL(file);
       };
-      reader.readAsDataURL(file);
-    };
+    }
 
-    document.getElementById('버튼_원기둥학습').onclick = () => 도형샘플학습하기('원기둥');
-    document.getElementById('버튼_원뿔학습').onclick = () => 도형샘플학습하기('원뿔');
-    document.getElementById('버튼_구학습').onclick = () => 도형샘플학습하기('구');
+    const 원기둥Btn = document.getElementById('버튼_원기둥학습');
+    const 원뿔Btn = document.getElementById('버튼_원뿔학습');
+    const 구Btn = document.getElementById('버튼_구학습');
+    if (원기둥Btn) 원기둥Btn.onclick = () => 도형샘플학습하기('원기둥');
+    if (원뿔Btn) 원뿔Btn.onclick = () => 도형샘플학습하기('원뿔');
+    if (구Btn) 구Btn.onclick = () => 도형샘플학습하기('구');
 
-    document.getElementById('버튼_AI테스트하기').onclick = () => 일단계테스트시작();
-    document.getElementById('버튼_테스트멈추기').onclick = () => 일단계테스트종료();
+    const 테스트시작Btn = document.getElementById('버튼_AI테스트하기');
+    const 테스트멈춤Btn = document.getElementById('버튼_테스트멈추기');
+    if (테스트시작Btn) 테스트시작Btn.onclick = () => 일단계테스트시작();
+    if (테스트멈춤Btn) 테스트멈춤Btn.onclick = () => 일단계테스트종료();
 
-    document.getElementById('버튼_1단계맞았어').onclick = () => {
-      if (!일단계테스트활성) return;
-      일단계테스트통계.맞음 += 1;
-      document.getElementById('카운트_1단계맞음').textContent = String(일단계테스트통계.맞음);
-      document.getElementById('영역_1단계오답교정').classList.add('hidden');
-    };
-
-    document.getElementById('버튼_1단계틀렸어').onclick = () => {
-      if (!일단계테스트활성) return;
-      일단계테스트통계.틀림 += 1;
-      document.getElementById('카운트_1단계틀림').textContent = String(일단계테스트통계.틀림);
-      document.getElementById('영역_1단계오답교정').classList.remove('hidden');
-    };
+    const 맞았어1Btn = document.getElementById('버튼_1단계맞았어');
+    const 틀렸어1Btn = document.getElementById('버튼_1단계틀렸어');
+    if (맞았어1Btn) {
+      맞았어1Btn.onclick = () => {
+        if (!일단계테스트활성) return;
+        일단계테스트통계.맞음 += 1;
+        const el = document.getElementById('카운트_1단계맞음');
+        if (el) el.textContent = String(일단계테스트통계.맞음);
+        document.getElementById('영역_1단계오답교정')?.classList.add('hidden');
+      };
+    }
+    if (틀렸어1Btn) {
+      틀렸어1Btn.onclick = () => {
+        if (!일단계테스트활성) return;
+        일단계테스트통계.틀림 += 1;
+        const el = document.getElementById('카운트_1단계틀림');
+        if (el) el.textContent = String(일단계테스트통계.틀림);
+        document.getElementById('영역_1단계오답교정')?.classList.remove('hidden');
+      };
+    }
 
     document.querySelectorAll('.버튼_1단계정답선택').forEach((btn) => {
       btn.onclick = async () => {
@@ -1547,73 +1686,97 @@
         if (srcEl) {
           await 도형샘플실제추가(정답도형, srcEl, 주체);
         }
-        document.getElementById('영역_1단계오답교정').classList.add('hidden');
+        document.getElementById('영역_1단계오답교정')?.classList.add('hidden');
       };
     });
 
-    document.getElementById('버튼_추가학습시키기').onclick = () => {
-      document.getElementById('영역_1단계결과').classList.add('hidden');
-      도형목록.forEach((s) => {
-        const 주체 = 현재주체데이터();
-        주체.학습점수반영[s] = 0;
-      });
-      전체UI갱신();
-    };
+    const 추가학습Btn = document.getElementById('버튼_추가학습시키기');
+    if (추가학습Btn) {
+      추가학습Btn.onclick = () => {
+        document.getElementById('영역_1단계결과')?.classList.add('hidden');
+        도형목록.forEach((s) => {
+          const 주체 = 현재주체데이터();
+          주체.학습점수반영[s] = 0;
+        });
+        전체UI갱신();
+      };
+    }
 
-    document.getElementById('버튼_1단계완료교사보고').onclick = () => {
-      location.href = `./teacher.html?방=${encodeURIComponent(현재방코드)}`;
-    };
+    const 교사보고1Btn = document.getElementById('버튼_1단계완료교사보고');
+    if (교사보고1Btn) {
+      교사보고1Btn.onclick = () => {
+        location.href = `./teacher.html?방=${encodeURIComponent(현재방코드)}`;
+      };
+    }
 
-    document.getElementById('버튼_2단계이동').onclick = () => {
-      앱상태.단계해금.이단계 = true;
-      로컬저장하기();
-      단계전환(2);
-    };
+    const 이동2Btn = document.getElementById('버튼_2단계이동');
+    if (이동2Btn) {
+      이동2Btn.onclick = () => {
+        앱상태.단계해금.이단계 = true;
+        로컬저장하기();
+        단계전환(2);
+      };
+    }
 
-    document.getElementById('선택_담당국가').onchange = () => {
-      if (이단계검수활성 && 이단계현재예측도형) {
-        이단계통관화면갱신(이단계현재예측도형, 85);
-      }
-    };
+    const 담당국가Select = document.getElementById('선택_담당국가');
+    if (담당국가Select) {
+      담당국가Select.onchange = () => {
+        if (이단계검수활성 && 이단계현재예측도형) {
+          이단계통관화면갱신(이단계현재예측도형, 85);
+        }
+      };
+    }
 
-    document.getElementById('버튼_2단계시작하기').onclick = () => 이단계검수시작();
-    document.getElementById('버튼_2단계검수종료').onclick = () => 이단계검수종료();
+    const 시작2Btn = document.getElementById('버튼_2단계시작하기');
+    const 종료2Btn = document.getElementById('버튼_2단계검수종료');
+    if (시작2Btn) 시작2Btn.onclick = () => 이단계검수시작();
+    if (종료2Btn) 종료2Btn.onclick = () => 이단계검수종료();
 
-    document.getElementById('버튼_2단계맞았어').onclick = async () => {
-      if (!이단계검수활성) return;
-      이단계검수통계.맞음 += 1;
-      document.getElementById('카운트_2단계맞음').textContent = String(이단계검수통계.맞음);
-      document.getElementById('영역_2단계오답교정').classList.add('hidden');
+    const 맞았어2Btn = document.getElementById('버튼_2단계맞았어');
+    if (맞았어2Btn) {
+      맞았어2Btn.onclick = async () => {
+        if (!이단계검수활성) return;
+        이단계검수통계.맞음 += 1;
+        const el = document.getElementById('카운트_2단계맞음');
+        if (el) el.textContent = String(이단계검수통계.맞음);
+        document.getElementById('영역_2단계오답교정')?.classList.add('hidden');
 
-      const 대상 = 코인적립대상가져오기(2, 앱상태.활동단위, 앱상태.현재참여자번호);
-      const 주체 = 주체데이터보장(대상.단위, 대상.번호);
-      주체.코인 += 100;
-      if (대상.단위 === 앱상태.활동단위 && 대상.번호 === 앱상태.현재참여자번호) {
-        document.getElementById('표시_무역코인').textContent = `${주체.코인} 코인`;
-      }
-      로컬저장하기();
-      if (typeof 원격참여자저장하기 === 'function') {
-        await 원격참여자저장하기(대상.단위, 대상.번호, 주체);
-      }
-    };
+        const 대상 = 코인적립대상가져오기(2, 앱상태.활동단위, 앱상태.현재참여자번호);
+        const 주체 = 주체데이터보장(대상.단위, 대상.번호);
+        주체.코인 += 100;
+        if (대상.단위 === 앱상태.활동단위 && 대상.번호 === 앱상태.현재참여자번호) {
+          const 코인El = document.getElementById('표시_무역코인');
+          if (코인El) 코인El.textContent = `${주체.코인} 코인`;
+        }
+        로컬저장하기();
+        if (typeof 원격참여자저장하기 === 'function') {
+          await 원격참여자저장하기(대상.단위, 대상.번호, 주체);
+        }
+      };
+    }
 
-    document.getElementById('버튼_2단계틀렸어').onclick = async () => {
-      if (!이단계검수활성) return;
-      이단계검수통계.틀림 += 1;
-      document.getElementById('카운트_2단계틀림').textContent = String(이단계검수통계.틀림);
-      document.getElementById('영역_2단계오답교정').classList.remove('hidden');
+    const 틀렸어2Btn = document.getElementById('버튼_2단계틀렸어');
+    if (틀렸어2Btn) {
+      틀렸어2Btn.onclick = async () => {
+        if (!이단계검수활성) return;
+        이단계검수통계.틀림 += 1;
+        const el = document.getElementById('카운트_2단계틀림');
+        if (el) el.textContent = String(이단계검수통계.틀림);
+        document.getElementById('영역_2단계오답교정')?.classList.remove('hidden');
 
-      const 대상 = 코인적립대상가져오기(2, 앱상태.활동단위, 앱상태.현재참여자번호);
-      const 주체 = 주체데이터보장(대상.단위, 대상.번호);
-      주체.코인 -= 50;
-      if (대상.단위 === 앱상태.활동단위 && 대상.번호 === 앱상태.현재참여자번호) {
-        document.getElementById('표시_무역코인').textContent = `${주체.코인} 코인`;
-      }
-      로컬저장하기();
-      if (typeof 원격참여자저장하기 === 'function') {
-        await 원격참여자저장하기(대상.단위, 대상.번호, 주체);
-      }
-    };
+        const 대상 = 코인적립대상가져오기(2, 앱상태.활동단위, 앱상태.현재참여자번호);
+        const 주체 = 주체데이터보장(대상.단위, 대상.번호);
+        주체.코인 -= 50;
+        if (대상.단위 === 앱상태.활동단위 && 대상.번호 === 앱상태.현재참여자번호) {
+          const 코인El = document.getElementById('표시_무역코인');
+          if (코인El) 코인El.textContent = `${주체.코인} 코인`;
+        }
+        로컬저장하기();
+        if (typeof 원격참여자저장하기 === 'function') {
+          await 원격참여자저장하기(대상.단위, 대상.번호, 주체);
+        }
+      };
+    }
 
     document.querySelectorAll('.버튼_2단계정답선택').forEach((btn) => {
       btn.onclick = async () => {
@@ -1623,127 +1786,159 @@
         if (srcEl) {
           await 도형샘플실제추가(실제도형, srcEl, 주체);
         }
-        document.getElementById('영역_2단계오답교정').classList.add('hidden');
+        document.getElementById('영역_2단계오답교정')?.classList.add('hidden');
       };
     });
 
-    document.getElementById('버튼_2단계교사확인').onclick = () => {
-      location.href = `./teacher.html?방=${encodeURIComponent(현재방코드)}`;
-    };
+    const 교사확인2Btn = document.getElementById('버튼_2단계교사확인');
+    if (교사확인2Btn) {
+      교사확인2Btn.onclick = () => {
+        location.href = `./teacher.html?방=${encodeURIComponent(현재방코드)}`;
+      };
+    }
 
     document.querySelectorAll('.버튼_3단계도형출제').forEach((btn) => {
       btn.onclick = () => 삼단계문제출제하기(btn.dataset.qshape);
     });
 
-    document.getElementById('선택_동시참여자').onchange = (e) => {
-      if (앱상태.삼단계설정.활동단위 === '학생 개인별') {
-        동시참여모둠셀렉트갱신(parseInt(e.target.value, 10) || 1);
-      }
-    };
-
-    document.getElementById('버튼_3단계단상O').onclick = () => {
-      삼단계단상선택OX = 'O';
-      document.getElementById('영역_3단계교과서이유').classList.add('hidden');
-      document.getElementById('영역_3단계교사채점').classList.remove('hidden');
-    };
-
-    document.getElementById('버튼_3단계단상X').onclick = () => {
-      삼단계단상선택OX = 'X';
-      document.getElementById('영역_3단계교과서이유').classList.remove('hidden');
-      document.getElementById('영역_3단계교사채점').classList.remove('hidden');
-    };
-
-    document.getElementById('버튼_3단계채점맞음').onclick = () => 삼단계교사채점완료(true);
-    document.getElementById('버튼_3단계채점틀림').onclick = () => 삼단계교사채점완료(false);
-
-    document.getElementById('버튼_자리제출O').onclick = async () => {
-      if (!삼단계현재문항) return;
-      const 번호 = parseInt(document.getElementById('선택_동시참여자').value, 10);
-      const 단위 = 앱상태.삼단계설정.활동단위;
-      const 대상모둠번호 = 단위 === '학생 개인별'
-        ? (parseInt(document.getElementById('선택_동시참여모둠').value, 10) || 학생배정모둠가져오기(번호))
-        : 번호;
-      const 표시라벨 = 단위 === '학생 개인별'
-        ? `${번호}번 학생 (${대상모둠번호}모둠)`
-        : 현재주체라벨가져오기(단위, 번호);
-
-      삼단계현재문항.동시제출목록 = 삼단계현재문항.동시제출목록.filter((x) => x.번호 !== 번호);
-      삼단계현재문항.동시제출목록.push({
-        번호,
-        모둠번호: 대상모둠번호,
-        주체라벨: 표시라벨,
-        선택OX: 'O',
-        이유목록: []
-      });
-      document.getElementById('영역_자리학생이유').classList.add('hidden');
-      동시제출목록갱신();
-      if (typeof 원격방상태저장하기 === 'function') {
-        await 원격방상태저장하기(앱상태, 삼단계현재문항);
-      }
-    };
-
-    document.getElementById('버튼_자리제출X').onclick = () => {
-      if (!삼단계현재문항) return;
-      document.getElementById('영역_자리학생이유').classList.remove('hidden');
-    };
-
-    document.getElementById('버튼_자리학생X확정').onclick = async () => {
-      if (!삼단계현재문항) return;
-      const 번호 = parseInt(document.getElementById('선택_동시참여자').value, 10);
-      const 단위 = 앱상태.삼단계설정.활동단위;
-      const 대상모둠번호 = 단위 === '학생 개인별'
-        ? (parseInt(document.getElementById('선택_동시참여모둠').value, 10) || 학생배정모둠가져오기(번호))
-        : 번호;
-      const 표시라벨 = 단위 === '학생 개인별'
-        ? `${번호}번 학생 (${대상모둠번호}모둠)`
-        : 현재주체라벨가져오기(단위, 번호);
-      const 체크된이유 = Array.from(document.querySelectorAll('.체크_자리학생이유:checked')).map((el) => el.value);
-
-      삼단계현재문항.동시제출목록 = 삼단계현재문항.동시제출목록.filter((x) => x.번호 !== 번호);
-      삼단계현재문항.동시제출목록.push({
-        번호,
-        모둠번호: 대상모둠번호,
-        주체라벨: 표시라벨,
-        선택OX: 'X',
-        이유목록: 체크된이유
-      });
-      document.getElementById('영역_자리학생이유').classList.add('hidden');
-      동시제출목록갱신();
-      if (typeof 원격방상태저장하기 === 'function') {
-        await 원격방상태저장하기(앱상태, 삼단계현재문항);
-      }
-    };
-
-    document.getElementById('버튼_3단계마치기').onclick = () => 삼단계최종순위공개();
-
-    document.getElementById('모달_취소버튼').onclick = () => {
-      const cb = 모달콜백취소;
-      모달닫기();
-      if (typeof cb === 'function') cb();
-    };
-
-    document.getElementById('모달_확인버튼').onclick = () => {
-      if (모달PIN모드) {
-        const 입력값 = document.getElementById('모달_PIN입력').value.trim();
-        if (입력값 === 앱상태.교사PIN) {
-          const cb = 모달콜백확인;
-          모달닫기();
-          if (typeof cb === 'function') cb();
-        } else {
-          document.getElementById('모달_PIN오류').classList.remove('hidden');
+    const 동시참여자Select = document.getElementById('선택_동시참여자');
+    if (동시참여자Select) {
+      동시참여자Select.onchange = (e) => {
+        if (앱상태.삼단계설정.활동단위 === '학생 개인별') {
+          동시참여모둠셀렉트갱신(parseInt(e.target.value, 10) || 1);
         }
-        return;
-      }
-      const cb = 모달콜백확인;
-      모달닫기();
-      if (typeof cb === 'function') cb();
-    };
+      };
+    }
 
-    document.getElementById('모달_PIN입력').addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') {
-        document.getElementById('모달_확인버튼').click();
-      }
-    });
+    const 단상OBtn = document.getElementById('버튼_3단계단상O');
+    const 단상XBtn = document.getElementById('버튼_3단계단상X');
+    if (단상OBtn) {
+      단상OBtn.onclick = () => {
+        삼단계단상선택OX = 'O';
+        document.getElementById('영역_3단계교과서이유')?.classList.add('hidden');
+        document.getElementById('영역_3단계교사채점')?.classList.remove('hidden');
+      };
+    }
+    if (단상XBtn) {
+      단상XBtn.onclick = () => {
+        삼단계단상선택OX = 'X';
+        document.getElementById('영역_3단계교과서이유')?.classList.remove('hidden');
+        document.getElementById('영역_3단계교사채점')?.classList.remove('hidden');
+      };
+    }
+
+    const 채점맞음Btn = document.getElementById('버튼_3단계채점맞음');
+    const 채점틀림Btn = document.getElementById('버튼_3단계채점틀림');
+    if (채점맞음Btn) 채점맞음Btn.onclick = () => 삼단계교사채점완료(true);
+    if (채점틀림Btn) 채점틀림Btn.onclick = () => 삼단계교사채점완료(false);
+
+    const 자리OBtn = document.getElementById('버튼_자리제출O');
+    if (자리OBtn) {
+      자리OBtn.onclick = async () => {
+        if (!삼단계현재문항) return;
+        const 번호 = parseInt(document.getElementById('선택_동시참여자')?.value, 10);
+        const 단위 = 앱상태.삼단계설정.활동단위;
+        const 대상모둠번호 = 단위 === '학생 개인별'
+          ? (parseInt(document.getElementById('선택_동시참여모둠')?.value, 10) || 학생배정모둠가져오기(번호))
+          : 번호;
+        const 표시라벨 = 단위 === '학생 개인별'
+          ? `${번호}번 학생 (${대상모둠번호}모둠)`
+          : 현재주체라벨가져오기(단위, 번호);
+
+        삼단계현재문항.동시제출목록 = 삼단계현재문항.동시제출목록.filter((x) => x.번호 !== 번호);
+        삼단계현재문항.동시제출목록.push({
+          번호,
+          모둠번호: 대상모둠번호,
+          주체라벨: 표시라벨,
+          선택OX: 'O',
+          이유목록: []
+        });
+        document.getElementById('영역_자리학생이유')?.classList.add('hidden');
+        동시제출목록갱신();
+        if (typeof 원격방상태저장하기 === 'function') {
+          await 원격방상태저장하기(앱상태, 삼단계현재문항);
+        }
+      };
+    }
+
+    const 자리XBtn = document.getElementById('버튼_자리제출X');
+    if (자리XBtn) {
+      자리XBtn.onclick = () => {
+        if (!삼단계현재문항) return;
+        document.getElementById('영역_자리학생이유')?.classList.remove('hidden');
+      };
+    }
+
+    const 자리X확정Btn = document.getElementById('버튼_자리학생X확정');
+    if (자리X확정Btn) {
+      자리X확정Btn.onclick = async () => {
+        if (!삼단계현재문항) return;
+        const 번호 = parseInt(document.getElementById('선택_동시참여자')?.value, 10);
+        const 단위 = 앱상태.삼단계설정.활동단위;
+        const 대상모둠번호 = 단위 === '학생 개인별'
+          ? (parseInt(document.getElementById('선택_동시참여모둠')?.value, 10) || 학생배정모둠가져오기(번호))
+          : 번호;
+        const 표시라벨 = 단위 === '학생 개인별'
+          ? `${번호}번 학생 (${대상모둠번호}모둠)`
+          : 현재주체라벨가져오기(단위, 번호);
+        const 체크된이유 = Array.from(document.querySelectorAll('.체크_자리학생이유:checked')).map((el) => el.value);
+
+        삼단계현재문항.동시제출목록 = 삼단계현재문항.동시제출목록.filter((x) => x.번호 !== 번호);
+        삼단계현재문항.동시제출목록.push({
+          번호,
+          모둠번호: 대상모둠번호,
+          주체라벨: 표시라벨,
+          선택OX: 'X',
+          이유목록: 체크된이유
+        });
+        document.getElementById('영역_자리학생이유')?.classList.add('hidden');
+        동시제출목록갱신();
+        if (typeof 원격방상태저장하기 === 'function') {
+          await 원격방상태저장하기(앱상태, 삼단계현재문항);
+        }
+      };
+    }
+
+    const 마치기3Btn = document.getElementById('버튼_3단계마치기');
+    if (마치기3Btn) 마치기3Btn.onclick = () => 삼단계최종순위공개();
+
+    const 모달취소Btn = document.getElementById('모달_취소버튼');
+    if (모달취소Btn) {
+      모달취소Btn.onclick = () => {
+        const cb = 모달콜백취소;
+        모달닫기();
+        if (typeof cb === 'function') cb();
+      };
+    }
+
+    const 모달확인Btn = document.getElementById('모달_확인버튼');
+    if (모달확인Btn) {
+      모달확인Btn.onclick = () => {
+        if (모달PIN모드) {
+          const 입력값 = document.getElementById('모달_PIN입력')?.value.trim();
+          if (입력값 === 앱상태.교사PIN) {
+            const cb = 모달콜백확인;
+            모달닫기();
+            if (typeof cb === 'function') cb();
+          } else {
+            document.getElementById('모달_PIN오류')?.classList.remove('hidden');
+          }
+          return;
+        }
+        const cb = 모달콜백확인;
+        모달닫기();
+        if (typeof cb === 'function') cb();
+      };
+    }
+
+    const 모달PINInput = document.getElementById('모달_PIN입력');
+    if (모달PINInput) {
+      모달PINInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          document.getElementById('모달_확인버튼')?.click();
+        }
+      });
+    }
   }
 
   window.addEventListener('DOMContentLoaded', async () => {
