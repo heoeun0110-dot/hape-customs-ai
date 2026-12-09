@@ -5,6 +5,7 @@
 
   const SUPABASE_URL = 'https://yeefsglewhvzheytvlmt.supabase.co';
   const SUPABASE_ANON_KEY = 'sb_publishable_xq0OuumIoNQgRauu5FF34w_IQ-lN75t';
+  const 기본방코드 = '943242';
 
   const 방코드저장키 = 'customs_room_code_v1';
   const 메모리저장소 = new Map();
@@ -56,14 +57,12 @@
     const 저장된코드 = 방코드정규화(안전스토리지읽기(방코드저장키) || '');
     if (저장된코드) return 저장된코드;
 
-    const 새코드 = String(Math.floor(100000 + Math.random() * 900000));
-    안전스토리지쓰기(방코드저장키, 새코드);
-    return 새코드;
+    안전스토리지쓰기(방코드저장키, 기본방코드);
+    return 기본방코드;
   }
 
   function 방코드저장하기(방코드) {
-    const 정리된 = 방코드정규화(방코드);
-    if (!정리된) return '';
+    const 정리된 = 방코드정규화(방코드) || 기본방코드;
     안전스토리지쓰기(방코드저장키, 정리된);
     return 정리된;
   }
