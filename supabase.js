@@ -120,11 +120,11 @@
     const src = typeof 방코드또는상태 === 'object' && 방코드또는상태 ? 방코드또는상태 : 초기설정;
     const 페이로드 = {
       room_code: 코드,
-      stage: Number(src.현재단계 ?? src.stage ?? 1),
-      unit_mode: src.활동단위 === '학생 개인별' ? 'personal' : (src.unit_mode || 'group'),
-      group_count: Number(src.모둠수 ?? src.group_count ?? 6),
-      pass_score: Number(src.통과기준선 ?? src.pass_score ?? 85),
-      current_question: src.current_question ?? null,
+      unit_type: unitType,
+      unit_key: unitKey,
+      display_name: displayName,
+      score: Number(참가자데이터.score ?? 참가자데이터.코인 ?? 500),
+      learn_counts: 참가자데이터.learn_counts ?? 참가자데이터.학습카운트 ?? {},
       updated_at: new Date().toISOString()
     };
 

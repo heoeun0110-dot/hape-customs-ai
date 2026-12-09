@@ -226,12 +226,22 @@
     const 정규항목 = 갤러리항목정규화(새항목);
     if (!정규항목 || !정규항목.이미지DataURL) return;
 
+    const 방코드값 = String(
+      (typeof 앱상태 !== 'undefined' && 앱상태 && 앱상태.방코드) ||
+      (typeof 현재방코드 !== 'undefined' && 현재방코드) ||
+      (typeof 방코드가져오기 === 'function' ? 방코드가져오기('') : '') ||
+      ''
+    ).trim();
+
+    if (!방코드값) return;
+
+    const 라벨값 = String(정규항목.주체라벨 || '참가자').trim();
     const 페이로드 = {
-      room_code: 현재방코드,
-      방코드: 현재방코드,
-      participant_key: `${현재활동단위}_${현재참여자번호}`,
-      participant_label: 정규항목.주체라벨 || `${현재참여자번호}`,
-      주체라벨: 정규항목.주체라벨 || `${현재참여자번호}`,
+      room_code: 방코드값,
+      방코드: 방코드값,
+      participant_key: 라벨값,
+      participant_label: 라벨값,
+      주체라벨: 라벨값,
       shape_name: 정규항목.도형,
       도형: 정규항목.도형,
       data_type: 정규항목.유형,
@@ -242,12 +252,12 @@
 
     if (typeof 원격갤러리항목저장하기 === 'function') {
       try {
-        const 결과 = await 원격갤러리항목저장하기(현재방코드, 페이로드);
+        const 결과 = await 원격갤러리항목저장하기(방코드값, 페이로드);
         if (!결과) {
-          console.warn('원격갤러리항목저장하기가 null을 반환했습니다.', 페이로드.room_code, 페이로드.shape_name);
+          console.warn('원격갤러리항목저장하기 실패:', 방코드값, 페이로드.shape_name);
         }
       } catch (err) {
-        console.warn('원격갤러리안전저장 예외:', err);
+        console.warn('원격갤러리안전저장 오류:', err);
       }
     }
   }
