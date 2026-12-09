@@ -120,7 +120,6 @@
   let 삼단계현재문항 = null;
   let 삼단계단상선택OX = null;
 
-  // '도형별 학습량 & 점수' 영역 숨김 처리
   function 도형별학습량점수영역숨기기() {
     const 후보ID목록 = [
       '영역_도형별학습량점수',
@@ -538,7 +537,12 @@
       대기오버레이?.classList.add('hidden');
       보조패널?.classList.remove('hidden');
       ctrl3D?.classList.remove('hidden');
-      threeEl?.classList.remove('hidden');
+      if (threeEl) {
+        threeEl.classList.remove('hidden');
+        threeEl.style.touchAction = 'none';
+        threeEl.style.cursor = 'grab';
+      }
+      document.getElementById('오버레이_실시간판독')?.style.setProperty('pointer-events', 'none');
       if (배지모드) 배지모드.textContent = '3D · 자유회전';
       자료유형자동선택('3D');
       three뷰어초기화및시작();
@@ -637,12 +641,20 @@
     });
   }
 
+  function three회전동기화() {
+    if (!threeMesh) return;
+    threeMesh.rotation.order = 'YXZ';
+    threeMesh.rotation.x = three회전각.x;
+    threeMesh.rotation.y = three회전각.y;
+  }
+
   function three크기적용(새배율) {
     const 제한배율 = Math.max(0.4, Math.min(1.5, Number(새배율) || 0.65));
     현재3D배율 = Number(제한배율.toFixed(2));
     if (threeMesh) {
       threeMesh.scale.setScalar(현재3D배율);
       threeMesh.position.y = 0.25;
+      three회전동기화();
     }
     const 슬라이더 = document.getElementById('슬라이더_3D크기');
     if (슬라이더 && Number(슬라이더.value) !== 현재3D배율) {
@@ -658,11 +670,15 @@
     const canvas = document.getElementById('캔버스_3D뷰어');
     if (!canvas || typeof THREE === 'undefined') return;
 
+    canvas.style.touchAction = 'none';
+
     if (!threeRenderer) {
       threeScene = new THREE.Scene();
       threeScene.background = new THREE.Color(0x0f172a);
 
-      threeCamera = new THREE.PerspectiveCamera(45, canvas.width / canvas.height, 0.1, 100);
+      const width = canvas.clientWidth || canvas.width || 480;
+      const height = canvas.clientHeight || canvas.height || 320;
+      threeCamera = new THREE.PerspectiveCamera(45, width / height, 0.1, 100);
       threeCamera.position.set(0, 0.35, 4.6);
 
       const ambient = new THREE.AmbientLight(0xffffff, 0.85);
@@ -679,34 +695,53 @@
 
       threeMesh = new THREE.Mesh(three지오메트리생성(현재3D도형), three재질생성(현재3D도형));
       threeMesh.position.y = 0.25;
+      three회전동기화();
       threeScene.add(threeMesh);
 
+      const 좌표추출 = (e) => {
+        if (e.touches && e.touches.length > 0) {
+          return { x: e.touches[0].clientX, y: e.touches[0].clientY };
+        }
+        if (e.changedTouches && e.changedTouches.length > 0) {
+          return { x: e.changedTouches[0].clientX, y: e.changedTouches[0].clientY };
+        }
+        return { x: e.clientX, y: e.clientY };
+      };
+
       const 포인터다운 = (e) => {
+        if (입력소스모드 !== '3D뷰어') return;
         three드래그중 = true;
-        const pt = e.touches ? e.touches[0] : e;
-        three이전포인터 = { x: pt.clientX, y: pt.clientY };
+        canvas.style.cursor = 'grabbing';
+        three이전포인터 = 좌표추출(e);
       };
+
       const 포인터이동 = (e) => {
-        if (!three드래그중 || !threeMesh) return;
-        const pt = e.touches ? e.touches[0] : e;
-        const dx = pt.clientX - three이전포인터.x;
-        const dy = pt.clientY - three이전포인터.y;
-        three이전포인터 = { x: pt.clientX, y: pt.clientY };
-        three회전각.y += dx * 0.015;
-        three회전각.x += dy * 0.015;
-        threeMesh.rotation.x = three회전각.x;
-        threeMesh.rotation.y = three회전각.y;
+        if (!three드래그중 || !threeMesh || 입력소스모드 !== '3D뷰어') return;
+        if (e.cancelable) e.preventDefault();
+        const pt = 좌표추출(e);
+        const dx = pt.x - three이전포인터.x;
+        const dy = pt.y - three이전포인터.y;
+        three이전포인터 = pt;
+
+        three회전각.y += dx * 0.018;
+        three회전각.x = Math.max(-Math.PI * 0.85, Math.min(Math.PI * 0.85, three회전각.x + dy * 0.018));
+        three회전동기화();
       };
+
       const 포인터업 = () => {
+        if (!three드래그중) return;
         three드래그중 = false;
+        canvas.style.cursor = 'grab';
       };
 
       canvas.addEventListener('mousedown', 포인터다운);
       window.addEventListener('mousemove', 포인터이동);
       window.addEventListener('mouseup', 포인터업);
+
       canvas.addEventListener('touchstart', 포인터다운, { passive: true });
-      window.addEventListener('touchmove', 포인터이동, { passive: true });
+      window.addEventListener('touchmove', 포인터이동, { passive: false });
       window.addEventListener('touchend', 포인터업);
+      window.addEventListener('touchcancel', 포인터업);
     }
 
     three도형변경(현재3D도형);
@@ -715,6 +750,7 @@
       const 렌더루프 = () => {
         threeAnimId = requestAnimationFrame(렌더루프);
         if (threeRenderer && threeScene && threeCamera) {
+          three회전동기화();
           threeRenderer.render(threeScene, threeCamera);
         }
       };
@@ -735,8 +771,7 @@
     threeMesh.material.dispose();
     threeMesh.geometry = three지오메트리생성(도형명);
     threeMesh.material = three재질생성(도형명);
-    threeMesh.rotation.x = three회전각.x;
-    threeMesh.rotation.y = three회전각.y;
+    three회전동기화();
     three크기적용(현재3D배율);
   }
 
@@ -1582,10 +1617,7 @@
           x: (Math.random() - 0.5) * Math.PI * 1.4,
           y: (Math.random() - 0.5) * Math.PI * 2
         };
-        if (threeMesh) {
-          threeMesh.rotation.x = three회전각.x;
-          threeMesh.rotation.y = three회전각.y;
-        }
+        three회전동기화();
       };
     }
 
@@ -1593,10 +1625,7 @@
     if (각도초기화Btn) {
       각도초기화Btn.onclick = () => {
         three회전각 = { x: 0.25, y: 0.35 };
-        if (threeMesh) {
-          threeMesh.rotation.x = three회전각.x;
-          threeMesh.rotation.y = three회전각.y;
-        }
+        three회전동기화();
         three크기적용(0.65);
       };
     }
