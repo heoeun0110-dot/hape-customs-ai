@@ -376,7 +376,7 @@
     } catch (_) {}
   }
 
- let 일단계QR접속고정 = false;
+  let 일단계QR접속고정 = false;
 
   function URL파라미터적용() {
     const params = new URLSearchParams(window.location.search);
@@ -1588,7 +1588,17 @@
       }
     }
 
-   // 3단계가 열렸을 때 학생 화면에 '3단계가 열렸어요' 버튼 표시
+    if (탭3) {
+      if (앱상태.단계해금.삼단계) {
+        탭3.disabled = false;
+        탭3.className = `px-4 py-2 rounded-xl font-bold text-xs sm:text-sm transition ${앱상태.현재단계 === 3 ? 'bg-purple-600 text-white shadow-sm' : 'bg-purple-50 text-purple-700 border border-purple-200 hover:bg-purple-100'}`;
+      } else {
+        탭3.disabled = true;
+        탭3.className = 'px-4 py-2 rounded-xl font-bold text-xs sm:text-sm bg-slate-100 text-slate-400 cursor-not-allowed transition';
+      }
+    }
+
+    // 3단계가 열렸을 때 학생 화면에 '3단계가 열렸어요' 버튼 표시
     let 삼단계열림배너 = document.getElementById('배너_3단계열렸어요');
     const 삼단계안내노출가능 = 앱상태.단계해금.삼단계 && 앱상태.현재단계 !== 3 && !일단계QR접속고정;
     if (삼단계안내노출가능) {
@@ -1653,6 +1663,16 @@
         삼단계원격문항반영();
       } else {
         동시제출목록갱신();
+      }
+    } else {
+      패널3?.classList.add('hidden');
+      그리드12?.classList.remove('hidden');
+      if (앱상태.현재단계 === 2 && 앱상태.단계해금.이단계) {
+        패널1?.classList.add('hidden');
+        패널2?.classList.remove('hidden');
+      } else {
+        패널2?.classList.add('hidden');
+        패널1?.classList.remove('hidden');
       }
     }
 
@@ -2170,7 +2190,6 @@
       await 원격데이터동기화();
       if (typeof 원격실시간구독시작 === 'function') {
         원격실시간구독시작(현재방코드, {
-          onRoomUpdate: (원격방) => {
           onRoomUpdate: (원격방) => {
             if (!원격방) return;
             if (Number(원격방.stage) >= 3) {
