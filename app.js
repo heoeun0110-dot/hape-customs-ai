@@ -486,6 +486,13 @@
       const raw = localStorage.getItem(저장소키);
       if (!raw) return;
       const parsed = JSON.parse(raw);
+      const params = new URLSearchParams(window.location.search);
+      const queryRoom = (params.get('방') || params.get('room') || params.get('code') || '').trim();
+      const savedRoom = (localStorage.getItem(방코드저장소키) || '').trim();
+      const targetRoom = /^\d{6}$/.test(queryRoom)
+        ? queryRoom
+        : (/^\d{6}$/.test(savedRoom) ? savedRoom : String(parsed.방코드 || 현재방코드));
+      const sameRoom = String(parsed.방코드 || '') === targetRoom;
       앱상태 = {
         ...앱상태,
         ...parsed,
