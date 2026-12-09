@@ -585,7 +585,8 @@
       상태.삼단계설정.현재순서번호 = 1;
       상태.삼단계설정.현재순서진행문항 = 0;
       저장하기(true);
-      location.href = `./index.html?방=${encodeURIComponent(현재방코드)}&단계=3`;
+      교사3단계화면렌더();
+      document.getElementById('교사패널_3단계퀴즈진행')?.scrollIntoView({ behavior: 'smooth' });
     };
     document.getElementById('버튼_시작링크복사').onclick = () => {
       const el = document.getElementById('입력_시작학생링크');
@@ -597,5 +598,244 @@
       el.select();
       document.execCommand('copy');
     };
+    let 교사현재문항 = null;
+    let 교사대표답OX = null;
+
+    function 교사3단계화면렌더() {
+      const 패널 = document.getElementById('교사패널_3단계퀴즈진행');
+      if (!패널) return;
+      패널.classList.toggle('hidden', !상태.단계해금.삼단계);
+
+      const 단위 = 상태.삼단계설정.활동단위 || 상태.활동단위;
+      const 최대 = 단위 === '모둠별' ? 상태.모둠수 : 상태.학생수;
+      const 순서번호 = (((상태.삼단계설정.현재순서번호 || 1) - 1) % Math.max(1, 최대)) + 1;
+      const 대표라벨 = 단위 === '모둠별' ? `${순서번호}모둠` : `${순서번호}번 학생`;
+
+      const 진행배지 = document.getElementById('교사_3단계진행배지');
+      if (진행배지) {
+        const 진행문항 = (상태.삼단계설정.현재순서진행문항 || 0) + 1;
+        진행배지.textContent = `현재 차례: ${대표라벨} (${진행문항} / ${상태.삼단계설정.문항수 || 2}문항)`;
+      }
+      const 대표라벨El = document.getElementById('교사_대표학생라벨');
+      if (대표라벨El) 대표라벨El.textContent = 대표라벨;
+
+      const 목록El = document.getElementById('교사_실시간제출목록');
+      const 건수El = document.getElementById('교사_실시간제출건수');
+      const 제출목록 = (교사현재문항 && Array.isArray(교사현재문항.동시제출목록)) ? 교사현재문항.동시제출목록 : [];
+      if (건수El) 건수El.textContent = `${제출목록.length}건 제출`;
+      if (목록El) {
+        목록El.innerHTML = 제출목록.length > 0
+          ? 제출목록.map((item) => `
+              <div class="bg-white px-3 py-2 rounded-xl border border-slate-200 flex items-center justify-between">
+                <span class="font-bold text-slate-800">${item.주체라벨}</span>
+                <span class="font-bold ${item.선택OX === 'O' ? 'text-emerald-600' : 'text-rose-600'}">${item.선택OX}</span>
+              </div>
+            `).join('')
+          : '<p class="text-slate-400 bg-white p-3 rounded-xl border border-slate-200">아직 제출된 답안이 없습니다.</p>';
+      }
+    }
+
+    async function 교사정답기준채점실행(확정정답OX, 대표답맞음여부) {
+      if (!교사현재문항) return;
+      const 단위 = 상태.삼단계설정.활동단위 || 상태.활동단위;
+      const 대표번호 = 교사현재문항.발표자번호 || 1;
+      const 초기단위 = 상태.활동단위 || '모둠별';
+
+      // 대표학생 기존 점수 규칙 유지
+      if (대표답맞음여부) {
+        const 대표키 = `${초기단위}_${대표번호}`;
+        const 대표데이터 = 상태.참여자데이터[대표키] || {
+          코인: 500,
+          학습카운트: { 원기둥: { 물건: 0, 그림: 0, '3D': 0 }, 원뿔: { 물건: 0, 그림: 0, '3D': 0 }, 구: { 물건: 0, 그림: 0, '3D': 0 } },
+          학습점수반영: { 원기둥: 0, 원뿔: 0, 구: 0 }
+        };
+        대표데이터.코인 = (Number(대표데이터.코인) || 500) + 20;
+        상태.참여자데이터[대표키] = 대표데이터;
+        if (typeof 원격참가자저장하기 === 'function') {
+          await 원격참가자저장하기(초기단위, 대표번호, 대표데이터);
+        }
+      }
+
+      // 학생/모둠 기기 제출 답안 채점: 정답과 같은 답이면 +10점
+      const 적립규칙 = 삼단계점수적립대상구하기(단위);
+      const 제출목록 = Array.isArray(교사현재문항.동시제출목록) ? 교사현재문항.동시제출목록 : [];
+      for (const 제출 of 제출목록) {
+        if (제출.선택OX === 확정정답OX) {
+          let 대상단위 = 단위 === '모둠별' ? '모둠별' : '학생 개인별';
+          let 대상번호 = 제출.번호;
+          if (적립규칙.모둠합산여부) {
+            대상단위 = '모둠별';
+            대상번호 = parseInt(제출.모둠번호 || 상태.학생모둠배정[String(제출.번호)] || 1, 10) || 1;
+          }
+          const 키 = `${대상단위}_${대상번호}`;
+          const 기존 = 상태.참여자데이터[키] || {
+            코인: 500,
+            학습카운트: { 원기둥: { 물건: 0, 그림: 0, '3D': 0 }, 원뿔: { 물건: 0, 그림: 0, '3D': 0 }, 구: { 물건: 0, 그림: 0, '3D': 0 } },
+            학습점수반영: { 원기둥: 0, 원뿔: 0, 구: 0 }
+          };
+          기존.코인 = (Number(기존.코인) || 500) + 10;
+          상태.참여자데이터[키] = 기존;
+          if (typeof 원격참가자저장하기 === 'function') {
+            await 원격참가자저장하기(대상단위, 대상번호, 기존);
+          }
+        }
+      }
+
+      상태.삼단계설정.현재순서진행문항 = (상태.삼단계설정.현재순서진행문항 || 0) + 1;
+      const 최대 = 단위 === '모둠별' ? 상태.모둠수 : 상태.학생수;
+      if (상태.삼단계설정.현재순서진행문항 >= (상태.삼단계설정.문항수 || 2)) {
+        상태.삼단계설정.현재순서진행문항 = 0;
+        상태.삼단계설정.현재순서번호 = ((상태.삼단계설정.현재순서번호 || 1) % Math.max(1, 최대)) + 1;
+      }
+
+      교사현재문항 = null;
+      교사대표답OX = null;
+      document.getElementById('교사_3단계대표판정영역')?.classList.add('hidden');
+      document.getElementById('교사_대표정오체크영역')?.classList.add('hidden');
+      document.getElementById('교사_실제정답선택창')?.classList.add('hidden');
+      document.getElementById('교사_3단계문제이미지')?.classList.add('hidden');
+      document.getElementById('교사_3단계문제대기')?.classList.remove('hidden');
+
+      저장하기(true);
+      if (typeof 원격방상태저장하기 === 'function') {
+        await 원격방상태저장하기(상태, null);
+      }
+      렌더교사화면();
+      교사3단계화면렌더();
+    }
+
+    document.querySelectorAll('.교사_버튼_문항출제').forEach((btn) => {
+      btn.onclick = async () => {
+        const 출제도형 = btn.dataset.tqshape;
+        const 후보군 = (상태.수집갤러리 || []).filter((g) => g.도형 === 출제도형);
+        const 선택자료 = 후보군.length > 0
+          ? 후보군[Math.floor(Math.random() * 후보군.length)]
+          : {
+              주체라벨: '기본 샘플',
+              도형: 출제도형,
+              유형: '샘플',
+              이미지DataURL: `data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='260'><rect width='100%25' height='100%25' fill='%230f172a'/><text x='50%25' y='50%25' dominant-baseline='middle' text-anchor='middle' fill='%23ffffff' font-size='32' font-family='sans-serif'>${encodeURIComponent(출제도형)}</text></svg>`
+            };
+
+        const 단위 = 상태.삼단계설정.활동단위 || 상태.활동단위;
+        const 최대 = 단위 === '모둠별' ? 상태.모둠수 : 상태.학생수;
+        const 발표자번호 = (((상태.삼단계설정.현재순서번호 || 1) - 1) % Math.max(1, 최대)) + 1;
+        const 발표자라벨 = 단위 === '모둠별' ? `${발표자번호}모둠` : `${발표자번호}번 학생`;
+
+        교사현재문항 = {
+          출제도형,
+          이미지DataURL: 선택자료.이미지DataURL,
+          출처라벨: `${선택자료.주체라벨} · ${선택자료.유형}`,
+          발표자번호,
+          발표자라벨,
+          동시제출목록: []
+        };
+        교사대표답OX = null;
+
+        const imgEl = document.getElementById('교사_3단계문제이미지');
+        const 대기El = document.getElementById('교사_3단계문제대기');
+        if (imgEl && 교사현재문항.이미지DataURL) {
+          imgEl.src = 교사현재문항.이미지DataURL;
+          imgEl.classList.remove('hidden');
+        }
+        대기El?.classList.add('hidden');
+        const 도형El = document.getElementById('교사_3단계문제도형');
+        const 출처El = document.getElementById('교사_3단계문제출처');
+        if (도형El) 도형El.textContent = `출제 도형: ${출제도형}`;
+        if (출처El) 출처El.textContent = `출처: ${교사현재문항.출처라벨}`;
+
+        document.getElementById('교사_3단계대표판정영역')?.classList.remove('hidden');
+        document.getElementById('교사_대표정오체크영역')?.classList.add('hidden');
+        document.getElementById('교사_실제정답선택창')?.classList.add('hidden');
+
+        if (typeof 원격방상태저장하기 === 'function') {
+          await 원격방상태저장하기(상태, 교사현재문항);
+        }
+        교사3단계화면렌더();
+      };
+    });
+
+    document.getElementById('교사_대표답_O')?.addEventListener('click', () => {
+      교사대표답OX = 'O';
+      document.getElementById('교사_대표정오체크영역')?.classList.remove('hidden');
+      document.getElementById('교사_실제정답선택창')?.classList.add('hidden');
+    });
+
+    document.getElementById('교사_대표답_X')?.addEventListener('click', () => {
+      교사대표답OX = 'X';
+      document.getElementById('교사_대표정오체크영역')?.classList.remove('hidden');
+      document.getElementById('교사_실제정답선택창')?.classList.add('hidden');
+    });
+
+    document.getElementById('교사_대표판정_맞음')?.addEventListener('click', async () => {
+      const 정답OX = 교사대표답OX || 'O';
+      await 교사정답기준채점실행(정답OX, true);
+    });
+
+    document.getElementById('교사_대표판정_틀림')?.addEventListener('click', () => {
+      document.getElementById('교사_실제정답선택창')?.classList.remove('hidden');
+    });
+
+    document.getElementById('교사_실제정답_O')?.addEventListener('click', async () => {
+      await 교사정답기준채점실행('O', false);
+    });
+
+    document.getElementById('교사_실제정답_X')?.addEventListener('click', async () => {
+      await 교사정답기준채점실행('X', false);
+    });
+
+    document.getElementById('교사_버튼_3단계마치기')?.addEventListener('click', () => {
+      const 단위 = 상태.삼단계설정.활동단위 || 상태.활동단위;
+      const 적립규칙 = 삼단계점수적립대상구하기(단위);
+      const 표시단위 = 적립규칙.적립단위;
+      const 최대 = 표시단위 === '모둠별' ? 상태.모둠수 : 상태.학생수;
+      const 목록 = [];
+      for (let i = 1; i <= 최대; i++) {
+        const d = 상태.참여자데이터[`${표시단위}_${i}`] || { 코인: 500 };
+        목록.push({
+          라벨: 표시단위 === '모둠별' ? `${i}모둠` : `${i}번 학생`,
+          코인: Number(d.코인 ?? 500)
+        });
+      }
+      목록.sort((a, b) => b.코인 - a.코인);
+      const 메달 = ['🥇', '🥈', '🥉'];
+      const 순위목록El = document.getElementById('교사_3단계최종순위목록');
+      if (순위목록El) {
+        순위목록El.innerHTML = 목록.map((item, idx) => `
+          <div class="bg-slate-800 border ${idx === 0 ? 'border-amber-400' : 'border-slate-700'} rounded-2xl p-4 flex items-center justify-between">
+            <div class="flex items-center gap-2">
+              <span class="text-xl">${메달[idx] || `${idx + 1}위`}</span>
+              <span class="font-bold text-sm">${item.라벨}</span>
+            </div>
+            <span class="text-base font-bold text-amber-300">🪙 ${item.코인} 코인</span>
+          </div>
+        `).join('');
+      }
+      document.getElementById('교사_3단계최종순위영역')?.classList.remove('hidden');
+    });
+
+    if (typeof 실시간방구독하기 === 'function') {
+      실시간방구독하기(현재방코드, {
+        onRoomUpdate: (원격방) => {
+          if (!원격방) return;
+          if (원격방.current_question && 원격방.current_question.출제도형) {
+            교사현재문항 = 원격방.current_question;
+          }
+          교사3단계화면렌더();
+        },
+        onParticipantUpdate: (행) => {
+          if (!행) return;
+          const 단위 = 행.unit_type === 'personal' ? '학생 개인별' : '모둠별';
+          const 번호 = parseInt(행.unit_key, 10) || 1;
+          상태.참여자데이터[`${단위}_${번호}`] = {
+            ...(상태.참여자데이터[`${단위}_${번호}`] || {}),
+            코인: Number(행.score ?? 500)
+          };
+          렌더교사화면();
+        }
+      });
+    }
+
+    교사3단계화면렌더();
   };
 })();

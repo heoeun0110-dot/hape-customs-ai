@@ -277,7 +277,7 @@
     return Math.min(총모둠수, Math.floor(((번호 - 1) * 총모둠수) / 총학생수) + 1) || 1;
   }
 
-  function 동시참여모둠셀렉트갱신(학생번호) {
+  function 동시참여모둠셀렉트갱신(학생번호, 학생번호변경됨 = false) {
     const 모둠셀렉트 = document.getElementById('선택_동시참여모둠');
     if (!모둠셀렉트) return;
 
@@ -286,17 +286,27 @@
     if (!개인모드여부) return;
 
     const 총모둠수 = Math.max(1, parseInt(앱상태.모둠수, 10) || 6);
-    const 번호 = parseInt(학생번호 || document.getElementById('선택_동시참여자').value, 10) || 1;
-    const 기본모둠 = 학생배정모둠가져오기(번호);
+    const 번호 = parseInt(학생번호 || document.getElementById('선택_동시참여자')?.value, 10) || 1;
+    const 배정모둠 = 학생배정모둠가져오기(번호);
+
+    const 기존선택모둠 = parseInt(모둠셀렉트.value, 10);
+    const 사용자가직접선택함 = !학생번호변경됨 && 모둠셀렉트.dataset.userPicked === '1';
+    const 목표모둠 = (사용자가직접선택함 && 기존선택모둠 >= 1 && 기존선택모둠 <= 총모둠수)
+      ? 기존선택모둠
+      : 배정모둠;
 
     모둠셀렉트.innerHTML = '';
     for (let g = 1; g <= 총모둠수; g++) {
       const opt = document.createElement('option');
       opt.value = g;
       opt.textContent = `${g}모둠`;
-      if (g === 기본모둠) opt.selected = true;
+      if (g === 목표모둠) opt.selected = true;
       모둠셀렉트.appendChild(opt);
     }
+
+    모둠셀렉트.onchange = () => {
+      모둠셀렉트.dataset.userPicked = '1';
+    };
   }
 
   function 삼단계점수모둠합산여부() {
@@ -366,6 +376,8 @@
     } catch (_) {}
   }
 
+ let 일단계QR접속고정 = false;
+
   function URL파라미터적용() {
     const params = new URLSearchParams(window.location.search);
     const roomParam = (params.get('방') || params.get('code') || '').trim();
@@ -396,13 +408,16 @@
     }
 
     if (stepParam === 3) {
+      일단계QR접속고정 = false;
       앱상태.단계해금.이단계 = true;
       앱상태.단계해금.삼단계 = true;
       앱상태.현재단계 = 3;
     } else if (stepParam === 2) {
+      일단계QR접속고정 = false;
       앱상태.단계해금.이단계 = true;
       앱상태.현재단계 = 2;
     } else if (stepParam === 1) {
+      일단계QR접속고정 = true;
       앱상태.현재단계 = 1;
     }
   }
@@ -1575,7 +1590,8 @@
 
    // 3단계가 열렸을 때 학생 화면에 '3단계가 열렸어요' 버튼 표시
     let 삼단계열림배너 = document.getElementById('배너_3단계열렸어요');
-    if (앱상태.단계해금.삼단계 && 앱상태.현재단계 !== 3) {
+    const 삼단계안내노출가능 = 앱상태.단계해금.삼단계 && 앱상태.현재단계 !== 3 && !일단계QR접속고정;
+    if (삼단계안내노출가능) {
       if (!삼단계열림배너) {
         삼단계열림배너 = document.createElement('div');
         삼단계열림배너.id = '배너_3단계열렸어요';
@@ -1616,8 +1632,10 @@
       const 삼최대 = 삼단위 === '모둠별' ? 앱상태.모둠수 : 앱상태.학생수;
       const 동시셀렉트 = document.getElementById('선택_동시참여자');
       if (동시셀렉트) {
-        const 이전선택번호 = parseInt(동시셀렉트.value, 10) || (삼단위 === 앱상태.활동단위 ? 앱상태.현재참여자번호 : 1);
-        const 유지번호 = 이전선택번호 >= 1 && 이전선택번호 <= 삼최대 ? 이전선택번호 : 1;
+        const 기존값 = parseInt(동시셀렉트.value, 10);
+        const 유지번호 = (기존값 >= 1 && 기존값 <= 삼최대)
+          ? 기존값
+          : (삼단위 === 앱상태.활동단위 ? 앱상태.현재참여자번호 : 1);
         동시셀렉트.innerHTML = '';
         for (let i = 1; i <= 삼최대; i++) {
           const opt = document.createElement('option');
@@ -1626,9 +1644,9 @@
           if (i === 유지번호) opt.selected = true;
           동시셀렉트.appendChild(opt);
         }
-        동시참여모둠셀렉트갱신(유지번호);
+        동시참여모둠셀렉트갱신(유지번호, false);
       } else {
-        동시참여모둠셀렉트갱신(1);
+        동시참여모둠셀렉트갱신(1, false);
       }
 
       if (삼단계현재문항) {
@@ -2003,7 +2021,7 @@
     if (동시참여자Select) {
       동시참여자Select.onchange = (e) => {
         if (앱상태.삼단계설정.활동단위 === '학생 개인별') {
-          동시참여모둠셀렉트갱신(parseInt(e.target.value, 10) || 1);
+          동시참여모둠셀렉트갱신(parseInt(e.target.value, 10) || 1, true);
         }
       };
     }
@@ -2153,22 +2171,16 @@
       if (typeof 원격실시간구독시작 === 'function') {
         원격실시간구독시작(현재방코드, {
           onRoomUpdate: (원격방) => {
+          onRoomUpdate: (원격방) => {
             if (!원격방) return;
+            if (Number(원격방.stage) >= 3) {
+              일단계QR접속고정 = false;
+            }
             원격방메타적용(원격방);
             로컬저장하기();
             전체UI갱신();
             if (앱상태.현재단계 === 3 && 삼단계현재문항) {
               삼단계원격문항반영();
-            }
-          },
-          onParticipantUpdate: (행) => {
-            const 변환 = 원격행참여자키변환(행);
-            if (!변환) return;
-            앱상태.참여자데이터[변환.키] = 변환.데이터;
-            로컬저장하기();
-            전체UI갱신();
-            if (!document.getElementById('영역_2단계최종결과')?.classList.contains('hidden')) {
-              이단계순위렌더();
             }
           },
           onGalleryInsert: (항목) => {
