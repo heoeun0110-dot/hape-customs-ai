@@ -7,6 +7,7 @@
   const SUPABASE_ANON_KEY = 'sb_publishable_xq0OuumIoNQgRauu5FF34w_IQ-lN75t';
 
   const 방코드저장키 = 'customs_room_code_v1';
+  const 앱방코드저장키 = 'shape_customs_ai_v3_room_code';
   const 메모리저장소 = new Map();
 
   function 안전스토리지읽기(키) {
@@ -18,9 +19,10 @@
   }
 
   function 안전스토리지쓰기(키, 값) {
-    메모리저장소.set(키, String(값));
+    const 문자열값 = String(값);
+    메모리저장소.set(키, 문자열값);
     try {
-      window.localStorage.setItem(키, String(값));
+      window.localStorage.setItem(키, 문자열값);
     } catch (_) {}
   }
 
@@ -38,9 +40,17 @@
     return '';
   }
 
+  function 방코드양쪽저장(코드) {
+    const 정리된 = 방코드정규화(코드);
+    if (!정리된) return '';
+    안전스토리지쓰기(방코드저장키, 정리된);
+    안전스토리지쓰기(앱방코드저장키, 정리된);
+    return 정리된;
+  }
+
   function 새방코드생성() {
     const 코드 = String(Math.floor(100000 + Math.random() * 900000));
-    안전스토리지쓰기(방코드저장키, 코드);
+    방코드양쪽저장(코드);
     return 코드;
   }
 
@@ -50,18 +60,23 @@
       const params = new URLSearchParams(window.location.search);
       const url방코드 = 방코드정규화(params.get('방') || params.get('room') || params.get('code') || '');
       if (url방코드) {
-        안전스토리지쓰기(방코드저장키, url방코드);
+        방코드양쪽저장(url방코드);
         return url방코드;
       }
     } catch (_) {}
 
     if (정규화기본) {
-      안전스토리지쓰기(방코드저장키, 정규화기본);
+      방코드양쪽저장(정규화기본);
       return 정규화기본;
     }
 
-    const 저장된코드 = 방코드정규화(안전스토리지읽기(방코드저장키) || '');
-    if (저장된코드) return 저장된코드;
+    const 저장된코드 = 방코드정규화(
+      안전스토리지읽기(방코드저장키) || 안전스토리지읽기(앱방코드저장키) || ''
+    );
+    if (저장된코드) {
+      방코드양쪽저장(저장된코드);
+      return 저장된코드;
+    }
 
     return 새방코드생성();
   }
@@ -71,8 +86,57 @@
     if (!정리된) {
       return 새방코드생성();
     }
-    안전스토리지쓰기(방코드저장키, 정리된);
+    방코드양쪽저장(정리된);
     return 정리된;
+  }
+
+  function 단위코드정규화(값) {
+    if (값 === '학생 개인별' || 값 === '개인' || 값 === 'personal' || 값 === 'student') {
+      return 'personal';
+    }
+    return 'group';
+  }
+
+  function 참가자번호정규화(값) {
+    const n = parseInt(값, 10);
+    return Number.isFinite(n) && n >= 1 ? n : 1;
+  }
+
+  function 빈학습카운트기본() {
+    return {
+      원기둥: { 물건: 0, 그림: 0, '3D': 0 },
+      원뿔: { 물건: 0, 그림: 0, '3D': 0 },
+      구: { 물건: 0, 그림: 0, '3D': 0 }
+    };
+  }
+
+  function 빈점수반영기본() {
+    return { 원기둥: 0, 원뿔: 0, 구: 0 };
+  }
+
+  function 학습카운트정규화(원본) {
+    const 기본 = 빈학습카운트기본();
+    if (!원본 || typeof 원본 !== 'object') return 기본;
+    ['원기둥', '원뿔', '구'].forEach((도형) => {
+      const src = 원본[도형];
+      if (src && typeof src === 'object') {
+        ['물건', '그림', '3D'].forEach((유형) => {
+          const v = Number(src[유형]);
+          기본[도형][유형] = Number.isFinite(v) && v >= 0 ? v : 0;
+        });
+      }
+    });
+    return 기본;
+  }
+
+  function 점수반영정규화(원본) {
+    const 기본 = 빈점수반영기본();
+    if (!원본 || typeof 원본 !== 'object') return 기본;
+    ['원기둥', '원뿔', '구'].forEach((도형) => {
+      const v = Number(원본[도형]);
+      기본[도형] = Number.isFinite(v) ? v : 0;
+    });
+    return 기본;
   }
 
   let 클라이언트캐시 = null;
@@ -237,59 +301,72 @@
     if (!client) return null;
 
     let 코드 = '';
-    let 참가자데이터 = null;
+    let unitType = 'group';
+    let participantNo = 1;
+    let 상세 = {};
 
     if (typeof arg1 === 'string' && typeof arg2 === 'object' && arg2 !== null) {
       코드 = 방코드가져오기(arg1);
-      참가자데이터 = arg2;
+      const rawType = arg2.unit_type || arg2.단위유형 || arg2.단위 || 'group';
+      unitType = 단위코드정규화(rawType);
+      participantNo = 참가자번호정규화(
+        arg2.participant_no ?? arg2.unit_key ?? arg2.단위키 ?? arg2.번호 ?? 1
+      );
+      상세 = arg2;
     } else if (
       (arg1 === '모둠별' || arg1 === '학생 개인별' || arg1 === 'group' || arg1 === 'personal') &&
       arg2 !== undefined &&
-      typeof arg3 === 'object'
+      typeof arg3 === 'object' &&
+      arg3 !== null
     ) {
       코드 = 방코드가져오기();
-      const isGroup = arg1 === '모둠별' || arg1 === 'group';
-      참가자데이터 = {
-        unit_type: isGroup ? 'group' : 'personal',
-        unit_key: String(arg2),
-        score: Number(arg3.코인 ?? arg3.score ?? 500),
-        learn_counts: arg3.학습카운트 ?? arg3.learn_counts ?? {}
-      };
+      unitType = 단위코드정규화(arg1);
+      participantNo = 참가자번호정규화(arg2);
+      상세 = arg3;
+    } else if (typeof arg1 === 'object' && arg1 !== null) {
+      코드 = 방코드가져오기(arg1.roomCode || arg1.방코드 || arg1.room_code || '');
+      const rawType = arg1.unitType || arg1.unit_type || arg1.단위유형 || 'group';
+      unitType = 단위코드정규화(rawType);
+      participantNo = 참가자번호정규화(
+        arg1.unitKey ?? arg1.participant_no ?? arg1.번호 ?? 1
+      );
+      상세 = arg1.data && typeof arg1.data === 'object' ? arg1.data : arg1;
     } else {
       코드 = 방코드가져오기(arg1);
-      참가자데이터 = arg2;
+      if (arg2 && typeof arg2 === 'object') {
+        unitType = 단위코드정규화(arg2.unit_type || arg2.단위유형 || 'group');
+        participantNo = 참가자번호정규화(arg2.participant_no ?? arg2.unit_key ?? arg2.번호 ?? 1);
+        상세 = arg2;
+      }
     }
 
-    if (!코드 || !참가자데이터) return null;
+    if (!코드) return null;
     await 원격방상태보장하기(코드);
 
-    const rawType = 참가자데이터.unit_type || 참가자데이터.단위유형 || 'group';
-    const unitType = (rawType === '학생 개인별' || rawType === 'personal') ? 'personal' : 'group';
-    const unitKey = String(
-      참가자데이터.unit_key ||
-      참가자데이터.단위키 ||
-      참가자데이터.번호 ||
-      참가자데이터.display_name ||
-      '1'
-    );
+    const rowId = `${코드}_${unitType}_${participantNo}`;
+    const coinsVal = Number(상세.coins ?? 상세.코인 ?? 상세.score ?? 500);
+    const trainCountsVal = 학습카운트정규화(상세.train_counts ?? 상세.학습카운트 ?? 상세.learnCounts ?? 상세.learn_counts);
+    const scoreAppliedVal = 점수반영정규화(상세.score_applied ?? 상세.학습점수반영);
 
     const 페이로드 = {
+      id: rowId,
       room_code: 코드,
       unit_type: unitType,
-      unit_key: unitKey,
-      score: Number(참가자데이터.score ?? 참가자데이터.코인 ?? 500),
-      learn_counts: 참가자데이터.learn_counts ?? 참가자데이터.학습카운트 ?? {},
+      participant_no: participantNo,
+      coins: Number.isFinite(coinsVal) ? coinsVal : 500,
+      train_counts: trainCountsVal,
+      score_applied: scoreAppliedVal,
       updated_at: new Date().toISOString()
     };
 
     const { data, error } = await client
       .from('customs_participants')
-      .upsert(페이로드, { onConflict: 'room_code,unit_type,unit_key' })
+      .upsert(페이로드, { onConflict: 'id' })
       .select()
       .maybeSingle();
 
     if (error) {
-      console.warn('참가자 저장 오류:', error.message);
+      console.warn('참가자 저장 오류:', error.message, 페이로드);
       return null;
     }
     return data;
@@ -319,14 +396,20 @@
     let 항목 = null;
 
     if (typeof arg1 === 'object' && arg1 !== null && !arg2) {
-      코드 = 방코드가져오기(arg1.방코드 || arg1.room_code);
+      코드 = 방코드가져오기(arg1.방코드 || arg1.room_code || arg1.code);
       항목 = arg1;
     } else {
       코드 = 방코드가져오기(arg1);
       항목 = arg2;
     }
 
-    const imgData = 항목 && (항목.image_data || 항목.이미지DataURL || 항목.imageData);
+    const imgData = 항목 && (
+      항목.image_data ||
+      항목.이미지DataURL ||
+      항목.imageData ||
+      항목.dataUrl ||
+      항목.image
+    );
     if (!client || !코드 || !imgData) return null;
 
     await 원격방상태보장하기(코드);
@@ -334,22 +417,46 @@
     const 라벨 = String(
       항목.participant_label ||
       항목.주체라벨 ||
+      항목.author_name ||
       항목.label ||
       '참가자'
-    );
+    ).trim() || '참가자';
+
     const 키 = String(
       항목.participant_key ||
       항목.주체키 ||
       라벨
-    );
+    ).trim() || 라벨;
+
+    const 도형 = String(
+      항목.shape_name ||
+      항목.shape_type ||
+      항목.도형 ||
+      '원기둥'
+    ).trim() || '원기둥';
+
+    const 유형 = String(
+      항목.data_type ||
+      항목.source_type ||
+      항목.유형 ||
+      '물건'
+    ).trim() || '물건';
+
+    const 출처라벨 = String(
+      항목.source_label ||
+      항목.출처라벨 ||
+      `${라벨} · ${유형}`
+    ).trim();
 
     const 페이로드 = {
       room_code: 코드,
       participant_key: 키,
       participant_label: 라벨,
-      shape_name: 항목.shape_name || 항목.shape_type || 항목.도형 || '원기둥',
-      data_type: 항목.data_type || 항목.source_type || 항목.유형 || '물건',
-      image_data: imgData
+      shape_name: 도형,
+      data_type: 유형,
+      image_data: imgData,
+      source_label: 출처라벨,
+      created_at: new Date().toISOString()
     };
 
     const { data, error } = await client
@@ -374,6 +481,7 @@
       .from('customs_gallery')
       .select('*')
       .eq('room_code', 코드)
+      .order('created_at', { ascending: false })
       .limit(제한수);
 
     if (error) {
