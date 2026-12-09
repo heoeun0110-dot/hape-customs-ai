@@ -25,7 +25,7 @@
       <div class="flex flex-wrap items-center gap-2">
         <div class="bg-slate-800 border border-slate-700 px-3 py-1.5 rounded-xl flex items-center gap-2 text-xs sm:text-sm">
           <span class="text-slate-300 font-medium">방 코드</span>
-          <span id="표시_교사방코드" class="font-black tracking-wider text-amber-300">-</span>
+          <span id="표시_교사방코드" class="font-black tracking-wider text-amber-300">------</span>
           <button id="버튼_새방코드발급" type="button" class="ml-1 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition">
             🔄 새 방 코드 발급
           </button>
@@ -83,7 +83,6 @@
               <input id="설정_학생수" type="number" min="1" max="40" value="24" class="w-full bg-white border border-slate-300 rounded-xl px-3 py-2 text-sm font-bold" />
             </div>
 
-            <!-- 모둠별 학생 배정 여부 체크 + 펼쳐지는 모둠별 학생 번호 입력 영역 -->
             <div id="영역_학생모둠배정" class="sm:col-span-2 bg-indigo-50/60 p-4 rounded-2xl border border-indigo-200 space-y-3">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <label class="flex items-center gap-2.5 cursor-pointer select-none">
@@ -154,126 +153,123 @@
         <div id="그리드_입력자료갤러리" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-3 max-h-96 overflow-y-auto p-1"></div>
       </div>
 
-      <!-- 탭 3: 3단계 전환 & 개인 QR -->
-      <div id="교사패널_3단계전환" class="hidden grid-cols-1 lg:grid-cols-12 gap-6">
-        <div class="lg:col-span-7 bg-purple-50/60 p-5 rounded-2xl border border-purple-200 space-y-4">
-          <h3 class="text-base font-bold text-purple-950">⚙️ 3단계 전환 설정</h3>
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div class="bg-white p-4 rounded-xl border border-purple-200 space-y-1.5">
-              <label for="설정_3단계활동단위" class="text-xs font-bold text-slate-700 block">3단계 활동 단위</label>
-              <select id="설정_3단계활동단위" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm font-bold">
-                <option value="모둠별">모둠별 이어가기</option>
-                <option value="학생 개인별">학생 개인별로 전환하기</option>
-              </select>
+      <!-- 탭 3: 3단계 전환 & 개인 QR & 실시간 퀴즈 진행 -->
+      <div id="교사패널_3단계전환" class="hidden space-y-6">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div class="lg:col-span-7 bg-purple-50/60 p-5 rounded-2xl border border-purple-200 space-y-4">
+            <h3 class="text-base font-bold text-purple-950">⚙️ 3단계 전환 설정</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div class="bg-white p-4 rounded-xl border border-purple-200 space-y-1.5">
+                <label for="설정_3단계활동단위" class="text-xs font-bold text-slate-700 block">3단계 활동 단위</label>
+                <select id="설정_3단계활동단위" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm font-bold">
+                  <option value="모둠별">모둠별 이어가기</option>
+                  <option value="학생 개인별">학생 개인별로 전환하기</option>
+                </select>
+              </div>
+              <div id="박스_3단계개인학생수" class="hidden bg-white p-4 rounded-xl border border-purple-200 space-y-1.5">
+                <label for="설정_3단계학생수" class="text-xs font-bold text-slate-700 block">전체 학생 수 (1~40)</label>
+                <input id="설정_3단계학생수" type="number" min="1" max="40" value="24" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm font-bold" />
+              </div>
+              <div class="bg-white p-4 rounded-xl border border-purple-200 space-y-1.5">
+                <label for="설정_3단계문항수" class="text-xs font-bold text-slate-700 block">차례당 문항 수</label>
+                <input id="설정_3단계문항수" type="number" min="1" max="10" value="2" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm font-bold" />
+              </div>
             </div>
-            <div id="박스_3단계개인학생수" class="hidden bg-white p-4 rounded-xl border border-purple-200 space-y-1.5">
-              <label for="설정_3단계학생수" class="text-xs font-bold text-slate-700 block">전체 학생 수 (1~40)</label>
-              <input id="설정_3단계학생수" type="number" min="1" max="40" value="24" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm font-bold" />
-            </div>
-            <div class="bg-white p-4 rounded-xl border border-purple-200 space-y-1.5">
-              <label for="설정_3단계문항수" class="text-xs font-bold text-slate-700 block">차례당 문항 수</label>
-              <input id="설정_3단계문항수" type="number" min="1" max="10" value="2" class="w-full bg-slate-50 border border-slate-300 rounded-lg px-3 py-2 text-sm font-bold" />
-            </div>
-          </div>
-          <button id="버튼_3단계시작확정" type="button" class="w-full py-3 rounded-xl bg-purple-600 text-white font-bold text-sm">
-            🎯 3단계 해금 & 학생 화면으로 이동 →
-          </button>
-        </div>
-
-        <div class="lg:col-span-5 bg-white p-5 rounded-2xl border border-purple-300 flex flex-col items-center text-center space-y-3">
-          <span class="text-xs font-bold bg-purple-600 text-white px-3 py-1 rounded-full">3단계 학생 기기 직통 QR</span>
-          <div id="박스_3단계QR코드" class="bg-slate-50 p-3 rounded-2xl border border-purple-200 min-h-[168px] min-w-[168px] flex items-center justify-center"></div>
-          <input id="입력_3단계학생링크" type="text" readonly class="w-full bg-slate-50 text-[11px] text-slate-600 px-3 py-2 rounded-xl border border-slate-200" />
-          <button id="버튼_3단계링크복사" type="button" class="w-full py-2 rounded-xl bg-purple-600 text-white font-bold text-xs">📋 3단계 링크 복사</button>
-        </div>
-      </div>
-
-      <!-- 탭 3 하단: 3단계 실시간 퀴즈 진행 & 채점 & 최종 순위 -->
-      <div id="교사패널_3단계퀴즈진행" class="hidden space-y-5 pt-4 border-t border-slate-200">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <span class="text-xs font-bold uppercase tracking-wider text-purple-600">STEP 3 · 교사 퀴즈 출제 & 채점</span>
-            <h3 class="text-lg font-bold text-slate-900">1·2단계 수집 사진 출제 · 대표학생 판정 · 실시간 제출 채점</h3>
-          </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <span id="교사_3단계진행배지" class="px-3 py-1.5 rounded-xl bg-purple-50 text-purple-800 border border-purple-200 text-xs font-bold">
-              현재 차례: 1모둠
-            </span>
-            <button id="교사_버튼_3단계마치기" type="button" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs sm:text-sm shadow">
-              🏆 마치기 (최종 순위 공개)
+            <button id="버튼_3단계시작확정" type="button" class="w-full py-3 rounded-xl bg-purple-600 text-white font-bold text-sm">
+              🎯 3단계 해금 & 퀴즈 출제 열기 →
             </button>
           </div>
-        </div>
 
-        <!-- 수집 사진 기반 문제 출제 바 -->
-        <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200 flex flex-wrap items-center justify-between gap-3">
-          <span class="text-xs sm:text-sm font-bold text-slate-700">🖼️ 1·2단계 수집 사진으로 문제 내기:</span>
-          <div class="flex flex-wrap gap-2">
-            <button type="button" data-tqshape="원기둥" class="교사_버튼_문항출제 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs sm:text-sm">🥫 원기둥 사진 출제</button>
-            <button type="button" data-tqshape="원뿔" class="교사_버튼_문항출제 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs sm:text-sm">🎉 원뿔 사진 출제</button>
-            <button type="button" data-tqshape="구" class="교사_버튼_문항출제 px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs sm:text-sm">⚽ 구 사진 출제</button>
+          <div class="lg:col-span-5 bg-white p-5 rounded-2xl border border-purple-300 flex flex-col items-center text-center space-y-3">
+            <span class="text-xs font-bold bg-purple-600 text-white px-3 py-1 rounded-full">3단계 학생 기기 직통 QR</span>
+            <div id="박스_3단계QR코드" class="bg-slate-50 p-3 rounded-2xl border border-purple-200 min-h-[168px] min-w-[168px] flex items-center justify-center"></div>
+            <input id="입력_3단계학생링크" type="text" readonly class="w-full bg-slate-50 text-[11px] text-slate-600 px-3 py-2 rounded-xl border border-slate-200" />
+            <button id="버튼_3단계링크복사" type="button" class="w-full py-2 rounded-xl bg-purple-600 text-white font-bold text-xs">📋 3단계 링크 복사</button>
           </div>
         </div>
 
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <!-- 왼쪽: 출제 이미지 & 대표학생 답 / 맞음·틀림 체크 -->
-          <div class="lg:col-span-7 bg-slate-900 text-white rounded-2xl p-5 space-y-4">
-            <div class="flex items-center justify-between text-xs">
-              <span id="교사_3단계문제도형" class="px-3 py-1 rounded-full bg-indigo-600 font-bold">출제 대기 중</span>
-              <span id="교사_3단계문제출처" class="text-slate-400">출처: 대기 중</span>
+        <!-- 탭 3 내부: 3단계 실시간 퀴즈 진행 & 채점 & 최종 순위 -->
+        <div id="교사패널_3단계퀴즈진행" class="hidden space-y-5 pt-4 border-t border-slate-200">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <span class="text-xs font-bold uppercase tracking-wider text-purple-600">STEP 3 · 교사 퀴즈 출제 & 채점</span>
+              <h3 class="text-lg font-bold text-slate-900">1·2단계 수집 사진 출제 · 대표학생 판정 · 실시간 제출 채점</h3>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <span id="교사_3단계진행배지" class="px-3 py-1.5 rounded-xl bg-purple-50 text-purple-800 border border-purple-200 text-xs font-bold">
+                현재 차례: 1모둠
+              </span>
+              <button id="교사_버튼_3단계마치기" type="button" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs sm:text-sm shadow">
+                🏆 마치기 (최종 순위 공개)
+              </button>
+            </div>
+          </div>
+
+          <div class="bg-slate-50 p-4 rounded-2xl border border-slate-200 flex flex-wrap items-center justify-between gap-3">
+            <span class="text-xs sm:text-sm font-bold text-slate-700">🖼️ 1·2단계 수집 사진으로 문제 내기:</span>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" data-tqshape="원기둥" class="교사_버튼_문항출제 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs sm:text-sm">🥫 원기둥 사진 출제</button>
+              <button type="button" data-tqshape="원뿔" class="교사_버튼_문항출제 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs sm:text-sm">🎉 원뿔 사진 출제</button>
+              <button type="button" data-tqshape="구" class="교사_버튼_문항출제 px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs sm:text-sm">⚽ 구 사진 출제</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <div class="lg:col-span-7 bg-slate-900 text-white rounded-2xl p-5 space-y-4">
+              <div class="flex items-center justify-between text-xs">
+                <span id="교사_3단계문제도형" class="px-3 py-1 rounded-full bg-indigo-600 font-bold">출제 대기 중</span>
+                <span id="교사_3단계문제출처" class="text-slate-400">출처: 대기 중</span>
+              </div>
+
+              <div class="bg-slate-950 rounded-2xl aspect-[16/10] flex items-center justify-center overflow-hidden border border-slate-800">
+                <img id="교사_3단계문제이미지" src="" alt="출제 도형" class="hidden max-h-full max-w-full object-contain" />
+                <p id="교사_3단계문제대기" class="text-xs sm:text-sm text-slate-400">위에서 도형 버튼을 눌러 수집된 사진으로 문제를 내주세요.</p>
+              </div>
+
+              <div id="교사_3단계대표판정영역" class="hidden bg-slate-800 rounded-2xl p-4 border border-slate-700 space-y-3">
+                <div class="flex items-center justify-between">
+                  <span class="text-sm font-bold text-amber-300">🎤 대표학생 (<span id="교사_대표학생라벨">1모둠</span>) 답 입력</span>
+                  <span class="text-xs text-slate-400">1단계: 대표학생 답 선택</span>
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                  <button id="교사_대표답_O" type="button" class="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm">⭕ 대표학생 "O"</button>
+                  <button id="교사_대표답_X" type="button" class="py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-sm">❌ 대표학생 "X"</button>
+                </div>
+
+                <div id="교사_대표정오체크영역" class="hidden pt-3 border-t border-slate-700 space-y-2.5">
+                  <div class="text-xs font-bold text-indigo-300">2단계: 대표학생의 답이 맞았나요, 틀렸나요?</div>
+                  <div class="grid grid-cols-2 gap-3">
+                    <button id="교사_대표판정_맞음" type="button" class="py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs sm:text-sm">✅ 맞았어요 (대표답 기준 채점)</button>
+                    <button id="교사_대표판정_틀림" type="button" class="py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs sm:text-sm">❌ 틀렸어요 (실제 정답 선택)</button>
+                  </div>
+                </div>
+
+                <div id="교사_실제정답선택창" class="hidden bg-amber-950/70 border-2 border-amber-400 rounded-xl p-4 space-y-2.5">
+                  <div class="text-xs sm:text-sm font-bold text-amber-200">⚠️ 대표학생 답이 틀렸습니다! 실제 정답을 체크해 주세요:</div>
+                  <div class="grid grid-cols-2 gap-3">
+                    <button id="교사_실제정답_O" type="button" class="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm">⭕ 실제 정답은 O</button>
+                    <button id="교사_실제정답_X" type="button" class="py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-sm">❌ 실제 정답은 X</button>
+                  </div>
+                </div>
+              </div>
             </div>
 
-            <div class="bg-slate-950 rounded-2xl aspect-[16/10] flex items-center justify-center overflow-hidden border border-slate-800">
-              <img id="교사_3단계문제이미지" src="" alt="출제 도형" class="hidden max-h-full max-w-full object-contain" />
-              <p id="교사_3단계문제대기" class="text-xs sm:text-sm text-slate-400">위에서 도형 버튼을 눌러 수집된 사진으로 문제를 내주세요.</p>
-            </div>
-
-            <div id="교사_3단계대표판정영역" class="hidden bg-slate-800 rounded-2xl p-4 border border-slate-700 space-y-3">
+            <div class="lg:col-span-5 bg-indigo-50/70 rounded-2xl p-4 border-2 border-indigo-200 space-y-3">
               <div class="flex items-center justify-between">
-                <span class="text-sm font-bold text-amber-300">🎤 대표학생 (<span id="교사_대표학생라벨">1모둠</span>) 답 입력</span>
-                <span class="text-xs text-slate-400">1단계: 대표학생 답 선택</span>
+                <h4 class="text-sm sm:text-base font-bold text-slate-900">📡 학생/모둠 실시간 제출 현황</h4>
+                <span id="교사_실시간제출건수" class="text-xs font-bold text-indigo-700 bg-white px-2.5 py-1 rounded-lg border border-indigo-200">0건 제출</span>
               </div>
-              <div class="grid grid-cols-2 gap-3">
-                <button id="교사_대표답_O" type="button" class="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm">⭕ 대표학생 "O"</button>
-                <button id="교사_대표답_X" type="button" class="py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-sm">❌ 대표학생 "X"</button>
-              </div>
-
-              <div id="교사_대표정오체크영역" class="hidden pt-3 border-t border-slate-700 space-y-2.5">
-                <div class="text-xs font-bold text-indigo-300">2단계: 대표학생의 답이 맞았나요, 틀렸나요?</div>
-                <div class="grid grid-cols-2 gap-3">
-                  <button id="교사_대표판정_맞음" type="button" class="py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs sm:text-sm">✅ 맞았어요 (대표답 기준 채점)</button>
-                  <button id="교사_대표판정_틀림" type="button" class="py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs sm:text-sm">❌ 틀렸어요 (실제 정답 선택)</button>
-                </div>
-              </div>
-
-              <!-- 대표학생 답이 틀렸을 때 뜨는 실제 정답 선택 창 -->
-              <div id="교사_실제정답선택창" class="hidden bg-amber-950/70 border-2 border-amber-400 rounded-xl p-4 space-y-2.5">
-                <div class="text-xs sm:text-sm font-bold text-amber-200">⚠️ 대표학생 답이 틀렸습니다! 실제 정답을 체크해 주세요:</div>
-                <div class="grid grid-cols-2 gap-3">
-                  <button id="교사_실제정답_O" type="button" class="py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-sm">⭕ 실제 정답은 O</button>
-                  <button id="교사_실제정답_X" type="button" class="py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-sm">❌ 실제 정답은 X</button>
-                </div>
+              <p class="text-xs text-slate-600">정답과 같은 답을 제출한 개인/모둠에 <strong>+10점</strong>이 반영됩니다. (대표학생은 기존 점수 규칙 유지)</p>
+              <div id="교사_실시간제출목록" class="space-y-1.5 max-h-80 overflow-y-auto text-xs">
+                <p class="text-slate-400 bg-white p-3 rounded-xl border border-slate-200">아직 제출된 답안이 없습니다.</p>
               </div>
             </div>
           </div>
 
-          <!-- 오른쪽: 학생/모둠 기기 실시간 제출 현황 -->
-          <div class="lg:col-span-5 bg-indigo-50/70 rounded-2xl p-4 border-2 border-indigo-200 space-y-3">
-            <div class="flex items-center justify-between">
-              <h4 class="text-sm sm:text-base font-bold text-slate-900">📡 학생/모둠 실시간 제출 현황</h4>
-              <span id="교사_실시간제출건수" class="text-xs font-bold text-indigo-700 bg-white px-2.5 py-1 rounded-lg border border-indigo-200">0건 제출</span>
-            </div>
-            <p class="text-xs text-slate-600">정답과 같은 답을 제출한 개인/모둠에 <strong>+10점</strong>이 반영됩니다. (대표학생은 기존 점수 규칙 유지)</p>
-            <div id="교사_실시간제출목록" class="space-y-1.5 max-h-80 overflow-y-auto text-xs">
-              <p class="text-slate-400 bg-white p-3 rounded-xl border border-slate-200">아직 제출된 답안이 없습니다.</p>
-            </div>
+          <div id="교사_3단계최종순위영역" class="hidden bg-slate-900 text-white rounded-2xl p-5 border-2 border-amber-400 space-y-3">
+            <h4 class="text-lg font-bold text-amber-300">🏆 최종 점수 & 순위</h4>
+            <div id="교사_3단계최종순위목록" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
           </div>
-        </div>
-
-        <!-- 마치기 시 최종 점수 & 순위 -->
-        <div id="교사_3단계최종순위영역" class="hidden bg-slate-900 text-white rounded-2xl p-5 border-2 border-amber-400 space-y-3">
-          <h4 class="text-lg font-bold text-amber-300">🏆 최종 점수 & 순위</h4>
-          <div id="교사_3단계최종순위목록" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
         </div>
       </div>
     </div>

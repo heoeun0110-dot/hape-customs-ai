@@ -3,32 +3,41 @@
 
   const 저장소키 = 'shape_customs_ai_v3_state';
   const 방코드저장소키 = 'shape_customs_ai_v3_room_code';
-  const 기본방코드 = '943242';
 
   function 여섯자리코드생성() {
+    if (typeof 새방코드생성 === 'function') {
+      return 새방코드생성();
+    }
     return String(Math.floor(100000 + Math.random() * 900000));
+  }
+
+  function 방코드정규화(값) {
+    const s = String(값 || '').trim();
+    return /^\d{6}$/.test(s) ? s : '';
   }
 
   function 방코드가져오기또는생성() {
     try {
       const params = new URLSearchParams(window.location.search);
-      const fromQuery = (params.get('방') || params.get('code') || '').trim();
-      if (/^\d{6}$/.test(fromQuery)) {
+      const fromQuery = 방코드정규화(params.get('방') || params.get('room') || params.get('code') || '');
+      if (fromQuery) {
         localStorage.setItem(방코드저장소키, fromQuery);
         return fromQuery;
       }
-      const savedCode = (localStorage.getItem(방코드저장소키) || '').trim();
-      if (/^\d{6}$/.test(savedCode)) {
+      const savedCode = 방코드정규화(localStorage.getItem(방코드저장소키) || '');
+      if (savedCode) {
         return savedCode;
       }
-      localStorage.setItem(방코드저장소키, 기본방코드);
-      return 기본방코드;
+      const created = 여섯자리코드생성();
+      localStorage.setItem(방코드저장소키, created);
+      return created;
     } catch (_) {
-      return 기본방코드;
+      return 여섯자리코드생성();
     }
   }
 
   let 현재방코드 = 방코드가져오기또는생성();
+  let 현재교사탭 = '설정';
 
   function 단위정규화(값) {
     if (값 === '학생 개인별' || 값 === '개인' || 값 === 'personal' || 값 === 'student') {
@@ -60,24 +69,28 @@
     };
   }
 
-  let 상태 = {
-    방코드: 현재방코드,
-    교사PIN: '1234',
-    현재단계: 1,
-    활동단위: '모둠별',
-    모둠수: 6,
-    학생수: 24,
-    통과기준선: 85,
-    사전학습비중: 40,
-    기준배포URL: '',
-    참여자데이터: {},
-    학생모둠배정: {},
-    모둠별학생배정사용: false,
-    수집갤러리: [],
-    단계해금: { 이단계: false, 삼단계: false },
-    삼단계설정: { 활동단위: '모둠별', 문항수: 2, 현재순서번호: 1, 현재순서진행문항: 0 },
-    삼단계현재문항: null
-  };
+  function 기본상태생성(방코드) {
+    return {
+      방코드,
+      교사PIN: '1234',
+      현재단계: 1,
+      활동단위: '모둠별',
+      모둠수: 6,
+      학생수: 24,
+      통과기준선: 85,
+      사전학습비중: 40,
+      기준배포URL: '',
+      참여자데이터: {},
+      학생모둠배정: {},
+      모둠별학생배정사용: false,
+      수집갤러리: [],
+      단계해금: { 이단계: false, 삼단계: false },
+      삼단계설정: { 활동단위: '모둠별', 문항수: 2, 현재순서번호: 1, 현재순서진행문항: 0 },
+      삼단계현재문항: null
+    };
+  }
+
+  let 상태 = 기본상태생성(현재방코드);
 
   function 삼단계점수적립대상구하기(점수단위override = null) {
     const 초기단위 = 단위정규화(상태.활동단위 || '모둠별');
@@ -128,31 +141,57 @@
   }
 
   async function 불러오기() {
+    let 이전방코드 = '';
+    try {
+      const saved = localStorage.getItem(저장소키);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        이전방코드 = 방코드정규화(parsed.방코드 || '');
+      }
+    } catch (_) {}
+
+    const urlCode = (() => {
+      try {
+        const params = new URLSearchParams(window.location.search);
+        return 방코드정규화(params.get('방') || params.get('room') || params.get('code') || '');
+      } catch (_) {
+        return '';
+      }
+    })();
+
+    if (urlCode) {
+      현재방코드 = urlCode;
+    } else if (방코드정규화(상태.방코드)) {
+      현재방코드 = 방코드정규화(상태.방코드);
+    }
+
+    const 같은방유지 = !이전방코드 || 이전방코드 === 현재방코드;
+
     try {
       const saved = localStorage.getItem(저장소키);
       if (saved) {
         const parsed = JSON.parse(saved);
         상태 = {
-          ...상태,
+          ...기본상태생성(현재방코드),
           ...parsed,
+          방코드: 현재방코드,
           활동단위: 단위정규화(parsed.활동단위 || 상태.활동단위),
           학생모둠배정: { ...상태.학생모둠배정, ...(parsed.학생모둠배정 || {}) },
-          단계해금: { ...상태.단계해금, ...(parsed.단계해금 || {}) },
+          단계해금: 같은방유지 ? { ...상태.단계해금, ...(parsed.단계해금 || {}) } : { 이단계: false, 삼단계: false },
           삼단계설정: {
             ...상태.삼단계설정,
             ...(parsed.삼단계설정 || {}),
             활동단위: 단위정규화((parsed.삼단계설정 && parsed.삼단계설정.활동단위) || 상태.삼단계설정.활동단위)
           },
-          참여자데이터: parsed.참여자데이터 || {},
-          수집갤러리: Array.isArray(parsed.수집갤러리) ? parsed.수집갤러리 : []
+          참여자데이터: 같은방유지 ? (parsed.참여자데이터 || {}) : {},
+          수집갤러리: 같은방유지 && Array.isArray(parsed.수집갤러리) ? parsed.수집갤러리 : [],
+          삼단계현재문항: 같은방유지 ? (parsed.삼단계현재문항 || null) : null
         };
       }
     } catch (_) {}
 
-    if (/^\d{6}$/.test(String(상태.방코드 || ''))) {
-      현재방코드 = String(상태.방코드);
-    } else {
-      상태.방코드 = 현재방코드;
+    if (typeof 방코드저장하기 === 'function') {
+      방코드저장하기(현재방코드);
     }
 
     if (typeof 수파베이스초기화 === 'function' && 수파베이스초기화()) {
@@ -192,6 +231,7 @@
             }
             if (q.출제도형 || q.image_data || q.이미지DataURL) {
               상태.삼단계현재문항 = q;
+              교사현재문항 = q;
             }
           }
         }
@@ -200,7 +240,7 @@
       try {
         const 참여자목록 = typeof 원격참가자목록불러오기 === 'function'
           ? await 원격참가자목록불러오기(현재방코드)
-          : (typeof 원격참여자목록불러오기 === 'function' ? await 원격참여자목록불러오기(현재방코드) : []);
+          : [];
         if (Array.isArray(참여자목록)) {
           참여자목록.forEach(원격행참여자반영);
         }
@@ -231,6 +271,9 @@
 
   function 저장하기(원격동기화 = true, 문항객체 = undefined) {
     상태.방코드 = 현재방코드;
+    if (typeof 방코드저장하기 === 'function') {
+      방코드저장하기(현재방코드);
+    }
     try {
       const 경량갤러리 = (상태.수집갤러리 || []).slice(-30);
       localStorage.setItem(저장소키, JSON.stringify({
@@ -261,10 +304,6 @@
     if (typeof 원격참가자저장하기 === 'function') {
       try {
         await 원격참가자저장하기(정규단위, 정제번호, 데이터객체);
-      } catch (_) {}
-    } else if (typeof 원격참여자저장하기 === 'function') {
-      try {
-        await 원격참여자저장하기(정규단위, 정제번호, 데이터객체);
       } catch (_) {}
     }
   }
@@ -473,7 +512,64 @@
     });
   }
 
+  let 교사현재문항 = null;
+  let 교사대표답OX = null;
+
+  function 탭패널동기화() {
+    ['설정', '자료확인', '3단계전환'].forEach((t) => {
+      const panel = document.getElementById(`교사패널_${t}`);
+      if (!panel) return;
+      const isTarget = t === 현재교사탭;
+      panel.classList.toggle('hidden', !isTarget);
+      if (t === '설정') {
+        panel.classList.toggle('grid', isTarget);
+      }
+    });
+
+    const 퀴즈패널 = document.getElementById('교사패널_3단계퀴즈진행');
+    if (퀴즈패널) {
+      const 표시여부 = 현재교사탭 === '3단계전환' && Boolean(상태.단계해금 && 상태.단계해금.삼단계);
+      퀴즈패널.classList.toggle('hidden', !표시여부);
+    }
+  }
+
+  function 교사3단계화면렌더() {
+    탭패널동기화();
+    const 패널 = document.getElementById('교사패널_3단계퀴즈진행');
+    if (!패널 || 패널.classList.contains('hidden')) return;
+
+    const 단위 = 단위정규화(상태.삼단계설정.활동단위 || 상태.활동단위);
+    const 최대 = 단위 === '모둠별' ? 상태.모둠수 : 상태.학생수;
+    const 순서번호 = (((상태.삼단계설정.현재순서번호 || 1) - 1) % Math.max(1, 최대)) + 1;
+    const 대표라벨 = 단위 === '모둠별' ? `${순서번호}모둠` : `${순서번호}번 학생`;
+
+    const 진행배지 = document.getElementById('교사_3단계진행배지');
+    if (진행배지) {
+      const 진행문항 = (상태.삼단계설정.현재순서진행문항 || 0) + 1;
+      진행배지.textContent = `현재 차례: ${대표라벨} (${진행문항} / ${상태.삼단계설정.문항수 || 2}문항)`;
+    }
+    const 대표라벨El = document.getElementById('교사_대표학생라벨');
+    if (대표라벨El) 대표라벨El.textContent = 대표라벨;
+
+    const 목록El = document.getElementById('교사_실시간제출목록');
+    const 건수El = document.getElementById('교사_실시간제출건수');
+    const 제출목록 = (교사현재문항 && Array.isArray(교사현재문항.동시제출목록)) ? 교사현재문항.동시제출목록 : [];
+    if (건수El) 건수El.textContent = `${제출목록.length}건 제출`;
+    if (목록El) {
+      목록El.innerHTML = 제출목록.length > 0
+        ? 제출목록.map((item) => `
+            <div class="bg-white px-3 py-2 rounded-xl border border-slate-200 flex items-center justify-between">
+              <span class="font-bold text-slate-800">${item.주체라벨}</span>
+              <span class="font-bold ${item.선택OX === 'O' ? 'text-emerald-600' : 'text-rose-600'}">${item.선택OX}</span>
+            </div>
+          `).join('')
+        : '<p class="text-slate-400 bg-white p-3 rounded-xl border border-slate-200">아직 제출된 답안이 없습니다.</p>';
+    }
+  }
+
   function 렌더교사화면() {
+    탭패널동기화();
+
     const 단위 = 단위정규화(상태.활동단위);
     const 활동단위El = document.getElementById('설정_활동단위');
     if (활동단위El) 활동단위El.value = 단위;
@@ -502,6 +598,11 @@
     const 방코드표시El = document.getElementById('표시_교사방코드');
     if (방코드표시El) {
       방코드표시El.textContent = 현재방코드;
+    }
+
+    const 학생이동링크El = document.getElementById('링크_학생화면이동');
+    if (학생이동링크El) {
+      학생이동링크El.href = `./index.html?방=${encodeURIComponent(현재방코드)}`;
     }
 
     const 삼단계학생수입력 = document.getElementById('설정_3단계학생수');
@@ -576,11 +677,51 @@
     QR그리기('박스_3단계QR코드', 삼링크);
 
     렌더학생모둠배정();
+    교사3단계화면렌더();
+  }
+
+  let 구독해제함수 = null;
+
+  async function 실시간구독재연결() {
+    if (typeof 구독해제함수 === 'function') {
+      try { 구독해제함수(); } catch (_) {}
+      구독해제함수 = null;
+    }
+    if (typeof 실시간방구독하기 === 'function') {
+      구독해제함수 = await 실시간방구독하기(현재방코드, {
+        onRoomUpdate: (원격방) => {
+          if (!원격방) return;
+          const q = 원격방.current_question;
+          if (q && (q.출제도형 || Array.isArray(q.동시제출목록))) {
+            교사현재문항 = q;
+            상태.삼단계현재문항 = q;
+          }
+          교사3단계화면렌더();
+        },
+        onParticipantUpdate: (행) => {
+          if (!행) return;
+          원격행참여자반영(행);
+          렌더교사화면();
+        },
+        onGalleryInsert: (항목) => {
+          const 변환 = 원격갤러리항목변환(항목);
+          if (!변환) return;
+          const 이미있음 = (상태.수집갤러리 || []).some((g) => g.id && 변환.id && g.id === 변환.id);
+          if (!이미있음) {
+            상태.수집갤러리.push(변환);
+            렌더교사화면();
+          }
+        }
+      });
+    }
   }
 
   window.onload = async function () {
     await 불러오기();
     저장하기(true);
+
+    const 초기방코드표시 = document.getElementById('표시_교사방코드');
+    if (초기방코드표시) 초기방코드표시.textContent = 현재방코드;
 
     document.getElementById('버튼_교사PIN확인').onclick = () => {
       const val = document.getElementById('입력_교사PIN').value.trim();
@@ -596,17 +737,9 @@
     document.querySelectorAll('.탭_교사내부').forEach((btn) => {
       btn.onclick = () => {
         const tab = btn.dataset.ttab;
+        현재교사탭 = tab;
         document.querySelectorAll('.탭_교사내부').forEach((b) => {
           b.className = `탭_교사내부 px-4 py-2 rounded-xl font-bold text-xs sm:text-sm ${b === btn ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700'}`;
-        });
-        ['설정', '자료확인', '3단계전환'].forEach((t) => {
-          const panel = document.getElementById(`교사패널_${t}`);
-          if (!panel) return;
-          const isTarget = t === tab;
-          panel.classList.toggle('hidden', !isTarget);
-          if (t === '설정' || t === '3단계전환') {
-            panel.classList.toggle('grid', isTarget);
-          }
         });
         렌더교사화면();
       };
@@ -614,10 +747,47 @@
 
     const 새방코드버튼 = document.getElementById('버튼_새방코드발급');
     if (새방코드버튼) {
-      새방코드버튼.onclick = () => {
-        현재방코드 = 여섯자리코드생성();
-        상태.방코드 = 현재방코드;
-        저장하기(true);
+      새방코드버튼.onclick = async () => {
+        let 새코드 = 여섯자리코드생성();
+        while (새코드 === 현재방코드) {
+          새코드 = 여섯자리코드생성();
+        }
+        현재방코드 = 새코드;
+        상태 = {
+          ...기본상태생성(새코드),
+          교사PIN: 상태.교사PIN,
+          활동단위: 상태.활동단위,
+          모둠수: 상태.모둠수,
+          학생수: 상태.학생수,
+          통과기준선: 상태.통과기준선,
+          사전학습비중: 상태.사전학습비중,
+          기준배포URL: 상태.기준배포URL,
+          학생모둠배정: 상태.학생모둠배정,
+          모둠별학생배정사용: 상태.모둠별학생배정사용
+        };
+        교사현재문항 = null;
+        교사대표답OX = null;
+
+        document.getElementById('교사_3단계대표판정영역')?.classList.add('hidden');
+        document.getElementById('교사_대표정오체크영역')?.classList.add('hidden');
+        document.getElementById('교사_실제정답선택창')?.classList.add('hidden');
+        document.getElementById('교사_3단계문제이미지')?.classList.add('hidden');
+        document.getElementById('교사_3단계문제대기')?.classList.remove('hidden');
+        document.getElementById('교사_3단계최종순위영역')?.classList.add('hidden');
+
+        if (typeof 방코드저장하기 === 'function') {
+          방코드저장하기(새코드);
+        }
+        저장하기(false, null);
+
+        if (typeof 원격방상태보장하기 === 'function') {
+          try { await 원격방상태보장하기(새코드, 상태); } catch (_) {}
+        }
+        if (typeof 원격방상태저장하기 === 'function') {
+          try { await 원격방상태저장하기(상태, null); } catch (_) {}
+        }
+
+        await 실시간구독재연결();
         렌더교사화면();
       };
     }
@@ -722,43 +892,6 @@
       document.execCommand('copy');
     };
 
-    let 교사현재문항 = null;
-    let 교사대표답OX = null;
-
-    function 교사3단계화면렌더() {
-      const 패널 = document.getElementById('교사패널_3단계퀴즈진행');
-      if (!패널) return;
-      패널.classList.toggle('hidden', !상태.단계해금.삼단계);
-
-      const 단위 = 단위정규화(상태.삼단계설정.활동단위 || 상태.활동단위);
-      const 최대 = 단위 === '모둠별' ? 상태.모둠수 : 상태.학생수;
-      const 순서번호 = (((상태.삼단계설정.현재순서번호 || 1) - 1) % Math.max(1, 최대)) + 1;
-      const 대표라벨 = 단위 === '모둠별' ? `${순서번호}모둠` : `${순서번호}번 학생`;
-
-      const 진행배지 = document.getElementById('교사_3단계진행배지');
-      if (진행배지) {
-        const 진행문항 = (상태.삼단계설정.현재순서진행문항 || 0) + 1;
-        진행배지.textContent = `현재 차례: ${대표라벨} (${진행문항} / ${상태.삼단계설정.문항수 || 2}문항)`;
-      }
-      const 대표라벨El = document.getElementById('교사_대표학생라벨');
-      if (대표라벨El) 대표라벨El.textContent = 대표라벨;
-
-      const 목록El = document.getElementById('교사_실시간제출목록');
-      const 건수El = document.getElementById('교사_실시간제출건수');
-      const 제출목록 = (교사현재문항 && Array.isArray(교사현재문항.동시제출목록)) ? 교사현재문항.동시제출목록 : [];
-      if (건수El) 건수El.textContent = `${제출목록.length}건 제출`;
-      if (목록El) {
-        목록El.innerHTML = 제출목록.length > 0
-          ? 제출목록.map((item) => `
-              <div class="bg-white px-3 py-2 rounded-xl border border-slate-200 flex items-center justify-between">
-                <span class="font-bold text-slate-800">${item.주체라벨}</span>
-                <span class="font-bold ${item.선택OX === 'O' ? 'text-emerald-600' : 'text-rose-600'}">${item.선택OX}</span>
-              </div>
-            `).join('')
-          : '<p class="text-slate-400 bg-white p-3 rounded-xl border border-slate-200">아직 제출된 답안이 없습니다.</p>';
-      }
-    }
-
     async function 교사정답기준채점실행(확정정답OX, 대표답맞음여부) {
       if (!교사현재문항) return;
       const 단위 = 단위정규화(상태.삼단계설정.활동단위 || 상태.활동단위);
@@ -807,7 +940,6 @@
 
       저장하기(true, null);
       렌더교사화면();
-      교사3단계화면렌더();
     }
 
     document.querySelectorAll('.교사_버튼_문항출제').forEach((btn) => {
@@ -929,32 +1061,8 @@
       document.getElementById('교사_3단계최종순위영역')?.classList.remove('hidden');
     });
 
-    if (typeof 실시간방구독하기 === 'function') {
-      실시간방구독하기(현재방코드, {
-        onRoomUpdate: (원격방) => {
-          if (!원격방) return;
-          const q = 원격방.current_question;
-          if (q && (q.출제도형 || Array.isArray(q.동시제출목록))) {
-            교사현재문항 = q;
-            상태.삼단계현재문항 = q;
-          }
-          교사3단계화면렌더();
-        },
-        onParticipantUpdate: (행) => {
-          if (!행) return;
-          원격행참여자반영(행);
-          렌더교사화면();
-        },
-        onGalleryInsert: (항목) => {
-          const 변환 = 원격갤러리항목변환(항목);
-          if (!변환) return;
-          const 이미있음 = (상태.수집갤러리 || []).some((g) => g.id && 변환.id && g.id === 변환.id);
-          if (!이미있음) {
-            상태.수집갤러리.push(변환);
-            렌더교사화면();
-          }
-        }
-      });
+    if (typeof 수파베이스초기화 === 'function' && 수파베이스초기화()) {
+      await 실시간구독재연결();
     }
 
     교사3단계화면렌더();
