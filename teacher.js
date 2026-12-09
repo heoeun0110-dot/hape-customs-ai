@@ -206,20 +206,38 @@
     }
 
     if (!window.QRCode) {
-      box.innerHTML = '<span class="text-xs text-slate-400">QR 라이브러리를 불러오는 중입니다.</span>';
-      return;
-    }
+  box.innerHTML = '<span class="text-xs text-slate-400">QR 라이브러리를 불러오는 중입니다.</span>';
+  return;
+}
 
-    try {
-      new QRCode(box, {
-        text: String(url),
-        width: 150,
-        height: 150,
-        correctLevel: window.QRCode.CorrectLevel ? window.QRCode.CorrectLevel.M : undefined
-      });
-    } catch (err) {
-      box.innerHTML = '<span class="text-xs text-rose-600 font-bold">QR 생성 중 오류가 발생했습니다.</span>';
-    }
+const qrText = String(url || '').trim();
+if (!qrText) {
+  box.innerHTML = '<span class="text-xs text-slate-400">생성할 주소가 없습니다.</span>';
+  return;
+}
+
+try {
+  // 이전 QR DOM 제거 후 새로 렌더링
+  box.innerHTML = '';
+
+  const level =
+    (window.QRCode.CorrectLevel && (window.QRCode.CorrectLevel.L || window.QRCode.CorrectLevel.M)) ||
+    undefined;
+
+  const options = {
+    text: qrText,
+    width: 150,
+    height: 150
+  };
+  if (level !== undefined) {
+    options.correctLevel = level;
+  }
+
+  new QRCode(box, options);
+} catch (err) {
+  console.warn('QR 생성 실패:', err, 'url:', qrText);
+  box.innerHTML = '<span class="text-xs text-rose-600 font-bold">QR 생성 중 오류가 발생했습니다.</span>';
+}
   }
 
   function 학생모둠배정초기화채우기(덮어쓰기 = false) {

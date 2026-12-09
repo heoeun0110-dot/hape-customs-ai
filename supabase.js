@@ -3,8 +3,8 @@
 (function (global) {
   'use strict';
 
-  const SUPABASE_URL = 'https://rqubsyqtvyfwztsuxrbk.supabase.co';
-  const SUPABASE_ANON_KEY = 'sb_publishable_c1yIaLFA7Rhrenjdw1d5vQ_iSS-yqah';
+  const SUPABASE_URL = 'https://yeefsglewhvzheytvlmt.supabase.co';
+  const SUPABASE_ANON_KEY = 'sb_publishable_xq0OuumIoNQgRauu5FF34w_IQ-lN75t';
 
   const 방코드저장키 = 'customs_room_code_v1';
 
