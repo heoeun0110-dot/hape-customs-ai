@@ -8,33 +8,61 @@
 
   const 방코드저장키 = 'customs_room_code_v1';
 
-  function 방코드가져오기(기본코드 = '') {
-    try {
-      const params = new URLSearchParams(window.location.search);
-      const url방코드 = (params.get('방') || params.get('room') || params.get('code') || '').trim();
-      if (url방코드) {
-        localStorage.setItem(방코드저장키, url방코드);
-        return url방코드;
-      }
-      const 저장된코드 = (localStorage.getItem(방코드저장키) || '').trim();
-      if (저장된코드) return 저장된코드;
-    } catch (e) {
-      // 스토리지 접근 제한 무시
-    }
+  const 메모리저장소 = new Map();
 
-    if (기본코드) {
-      try {
-        localStorage.setItem(방코드저장키, 기본코드);
-      } catch (e) {}
-      return 기본코드;
-    }
-
-    const 새코드 = String(Math.floor(100000 + Math.random() * 900000));
-    try {
-      localStorage.setItem(방코드저장키, 새코드);
-    } catch (e) {}
-    return 새코드;
+function 안전스토리지읽기(키) {
+  try {
+    return window.localStorage.getItem(키);
+  } catch (_) {
+    return 메모리저장소.has(키) ? 메모리저장소.get(키) : null;
   }
+}
+
+function 안전스토리지쓰기(키, 값) {
+  메모리저장소.set(키, String(값));
+  try {
+    window.localStorage.setItem(키, String(값));
+  } catch (_) {
+    // Edge 추적 방지 등으로 localStorage 차단 시 메모리 폴백 사용
+  }
+}
+
+function 방코드정규화(값) {
+  if (!값) return '';
+  if (typeof 값 === 'string' || typeof 값 === 'number') {
+    const s = String(값).trim();
+    return s && s !== '[object Object]' ? s : '';
+  }
+  if (typeof 값 === 'object') {
+    const 후보 = 값.방코드 ?? 값.room_code ?? 값.code ?? '';
+    return 후보 && String(후보) !== '[object Object]' ? String(후보).trim() : '';
+  }
+  return '';
+}
+
+function 방코드가져오기(기본코드 = '') {
+  const 정규화기본 = 방코드정규화(기본코드);
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const url방코드 = 방코드정규화(params.get('방') || params.get('room') || params.get('code') || '');
+    if (url방코드) {
+      안전스토리지쓰기(방코드저장키, url방코드);
+      return url방코드;
+    }
+  } catch (_) {}
+
+  const 저장된코드 = 방코드정규화(안전스토리지읽기(방코드저장키) || '');
+  if (저장된코드) return 저장된코드;
+
+  if (정규화기본) {
+    안전스토리지쓰기(방코드저장키, 정규화기본);
+    return 정규화기본;
+  }
+
+  const 새코드 = String(Math.floor(100000 + Math.random() * 900000));
+  안전스토리지쓰기(방코드저장키, 새코드);
+  return 새코드;
+}
 
   function 방코드저장하기(방코드) {
     const 정리된코드 = String(방코드 || '').trim();
