@@ -22,17 +22,45 @@
       const fromQuery = 방코드정규화(params.get('방') || params.get('room') || params.get('code') || '');
       if (fromQuery) {
         localStorage.setItem(방코드저장소키, fromQuery);
+        if (typeof 방코드저장하기 === 'function') 방코드저장하기(fromQuery);
         return fromQuery;
       }
+
+      // 1) 교사 상태(저장소키)에 저장된 방 코드 우선 확인
+      const savedStateRaw = localStorage.getItem(저장소키);
+      if (savedStateRaw) {
+        const savedState = JSON.parse(savedStateRaw);
+        const stateRoom = 방코드정규화(savedState && savedState.방코드);
+        if (stateRoom) {
+          localStorage.setItem(방코드저장소키, stateRoom);
+          if (typeof 방코드저장하기 === 'function') 방코드저장하기(stateRoom);
+          return stateRoom;
+        }
+      }
+
+      // 2) 별도 방 코드 키 확인
       const savedCode = 방코드정규화(localStorage.getItem(방코드저장소키) || '');
       if (savedCode) {
+        if (typeof 방코드저장하기 === 'function') 방코드저장하기(savedCode);
         return savedCode;
       }
-      const created = 여섯자리코드생성();
+
+      // 3) supabase.js의 현재 저장된 방 코드 확인
+      if (typeof 방코드가져오기 === 'function') {
+        const supaCode = 방코드정규화(방코드가져오기(''));
+        if (supaCode) {
+          localStorage.setItem(방코드저장소키, supaCode);
+          return supaCode;
+        }
+      }
+
+      // 4) 정말 아무 코드도 없을 때만 최초 1회 생성
+      const created = String(Math.floor(100000 + Math.random() * 900000));
       localStorage.setItem(방코드저장소키, created);
+      if (typeof 방코드저장하기 === 'function') 방코드저장하기(created);
       return created;
     } catch (_) {
-      return 여섯자리코드생성();
+      return String(Math.floor(100000 + Math.random() * 900000));
     }
   }
 
@@ -717,11 +745,25 @@
   }
 
   window.onload = async function () {
+    현재방코드 = 방코드가져오기또는생성();
+    상태 = 기본상태생성(현재방코드);
     await 불러오기();
-    저장하기(true);
+
+    // 원격에 이미 방이 있으면 기존 데이터를 보존하고, 없을 때만 새 방을 생성
+    const 기존방 = (typeof 원격방상태불러오기 === 'function')
+      ? await 원격방상태불러오기(현재방코드)
+      : null;
+    if (!기존방 && typeof 원격방상태보장하기 === 'function') {
+      await 원격방상태보장하기(현재방코드, 상태);
+    }
 
     const 초기방코드표시 = document.getElementById('표시_교사방코드');
     if (초기방코드표시) 초기방코드표시.textContent = 현재방코드;
+
+    const 학생이동링크El = document.getElementById('링크_학생화면이동');
+    if (학생이동링크El) {
+      학생이동링크El.href = `./index.html?방=${encodeURIComponent(현재방코드)}`;
+    }
 
     document.getElementById('버튼_교사PIN확인').onclick = () => {
       const val = document.getElementById('입력_교사PIN').value.trim();
