@@ -195,50 +195,44 @@
     if (!box) return;
     box.innerHTML = '';
 
-    if (!url) {
+    const qrText = String(url || '').trim();
+    if (!qrText) {
       box.innerHTML = '<span class="text-xs text-slate-400">https:// 주소를 입력하세요</span>';
       return;
     }
 
-    if (String(url).length > 700) {
+    if (qrText.length > 700) {
       box.innerHTML = '<span class="text-xs text-rose-600 font-bold">접속 주소가 너무 길어 QR을 만들 수 없습니다.</span>';
       return;
     }
 
     if (!window.QRCode) {
-  box.innerHTML = '<span class="text-xs text-slate-400">QR 라이브러리를 불러오는 중입니다.</span>';
-  return;
-}
+      box.innerHTML = '<span class="text-xs text-slate-400">QR 라이브러리를 불러오는 중입니다.</span>';
+      return;
+    }
 
-const qrText = String(url || '').trim();
-if (!qrText) {
-  box.innerHTML = '<span class="text-xs text-slate-400">생성할 주소가 없습니다.</span>';
-  return;
-}
+    try {
+      box.innerHTML = '';
+      const level =
+        (window.QRCode.CorrectLevel && (window.QRCode.CorrectLevel.L || window.QRCode.CorrectLevel.M)) ||
+        undefined;
 
-try {
-  // 이전 QR DOM 제거 후 새로 렌더링
-  box.innerHTML = '';
+      const options = {
+        text: qrText,
+        width: 150,
+        height: 150
+      };
+      if (level !== undefined) {
+        options.correctLevel = level;
+      }
 
-  const level =
-    (window.QRCode.CorrectLevel && (window.QRCode.CorrectLevel.L || window.QRCode.CorrectLevel.M)) ||
-    undefined;
-
-  const options = {
-    text: qrText,
-    width: 150,
-    height: 150
-  };
-  if (level !== undefined) {
-    options.correctLevel = level;
+      new QRCode(box, options);
+    } catch (err) {
+      console.error('QR 생성 중 예외 발생:', err, 'url:', qrText);
+      box.innerHTML = '<span class="text-xs text-rose-600 font-bold">QR 생성 중 오류가 발생했습니다.</span>';
+    }
   }
-
-  new QRCode(box, options);
-} catch (err) {
-  console.warn('QR 생성 실패:', err, 'url:', qrText);
-  box.innerHTML = '<span class="text-xs text-rose-600 font-bold">QR 생성 중 오류가 발생했습니다.</span>';
-}
-  }
+  
 
   function 학생모둠배정초기화채우기(덮어쓰기 = false) {
     const 총학생수 = Math.max(1, Math.min(40, parseInt(상태.학생수, 10) || 24));
