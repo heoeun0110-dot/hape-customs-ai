@@ -476,7 +476,13 @@
           b.className = `탭_교사내부 px-4 py-2 rounded-xl font-bold text-xs sm:text-sm ${b === btn ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700'}`;
         });
         ['설정', '자료확인', '3단계전환'].forEach((t) => {
-          document.getElementById(`교사패널_${t}`).classList.toggle('hidden', t !== tab);
+          const panel = document.getElementById(`교사패널_${t}`);
+          if (!panel) return;
+          const isTarget = t === tab;
+          panel.classList.toggle('hidden', !isTarget);
+          if (t === '설정' || t === '3단계전환') {
+            panel.classList.toggle('grid', isTarget);
+          }
         });
         렌더교사화면();
       };
