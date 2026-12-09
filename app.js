@@ -120,6 +120,121 @@
   let 삼단계현재문항 = null;
   let 삼단계단상선택OX = null;
 
+  /* ── 공통 정규화·연동 헬퍼 ── */
+  function 단위정규화(값) {
+    if (값 === '학생 개인별' || 값 === '개인' || 값 === 'personal' || 값 === 'student') {
+      return '학생 개인별';
+    }
+    return '모둠별';
+  }
+
+  function 도형이름정규화(값) {
+    const s = String(값 || '').trim();
+    if (s.includes('원기둥') || s.toLowerCase() === 'cylinder') return '원기둥';
+    if (s.includes('원뿔') || s.toLowerCase() === 'cone') return '원뿔';
+    if (s.includes('구') || s.toLowerCase() === 'sphere') return '구';
+    return '원기둥';
+  }
+
+  function 유형이름정규화(값) {
+    const s = String(값 || '').trim();
+    if (s.includes('3D') || s.includes('3d') || s.toLowerCase() === '3d') return '3D';
+    if (s.includes('그림') || s.toLowerCase() === 'draw') return '그림';
+    return '물건';
+  }
+
+  function 이미지데이터정규화(항목) {
+    if (!항목 || typeof 항목 !== 'object') return '';
+    return (
+      항목.이미지DataURL ||
+      항목.image_data ||
+      항목.imageData ||
+      항목.dataUrl ||
+      항목.image ||
+      ''
+    );
+  }
+
+  function 갤러리항목정규화(항목) {
+    if (!항목 || typeof 항목 !== 'object') return null;
+    const img = 이미지데이터정규화(항목);
+    if (!img) return null;
+    const 도형 = 도형이름정규화(항목.도형 || 항목.shape_type || 항목.shape_name || 항목.shape);
+    const 유형 = 유형이름정규화(항목.유형 || 항목.source_type || 항목.data_type || 항목.type);
+    const 라벨 =
+      항목.주체라벨 ||
+      항목.author_name ||
+      항목.participant_label ||
+      항목.label ||
+      '참가자';
+    return {
+      id: 항목.id || `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      주체라벨: 라벨,
+      도형,
+      유형,
+      이미지DataURL: img,
+      image_data: img,
+      shape_type: 도형,
+      source_type: 유형,
+      author_name: 라벨
+    };
+  }
+
+  async function 원격참여자안전저장(단위, 번호, 주체객체) {
+    const 정규단위 = 단위정규화(단위);
+    const 정제번호 = Math.max(1, parseInt(번호, 10) || 1);
+    const 데이터 = 주체데이터보장(정규단위, 정제번호);
+    if (주체객체 && typeof 주체객체.코인 === 'number') {
+      데이터.코인 = 주체객체.코인;
+    }
+    로컬저장하기();
+
+    if (typeof 원격참여자저장하기 === 'function') {
+      try {
+        await 원격참여자저장하기(정규단위, 정제번호, 데이터);
+      } catch (_) {}
+      try {
+        await 원격참여자저장하기(현재방코드, 정규단위, 정제번호, 데이터);
+      } catch (_) {}
+      try {
+        await 원격참여자저장하기({
+          roomCode: 현재방코드,
+          unitType: 정규단위,
+          unitKey: 정제번호,
+          score: 데이터.코인,
+          learnCounts: 데이터.학습카운트,
+          data: 데이터
+        });
+      } catch (_) {}
+    }
+  }
+
+  async function 원격방안전저장(문항객체) {
+    앱상태.방코드 = 현재방코드;
+    로컬저장하기();
+    if (typeof 원격방상태저장하기 === 'function') {
+      try {
+        await 원격방상태저장하기(앱상태, 문항객체);
+      } catch (_) {}
+      try {
+        await 원격방상태저장하기(현재방코드, 앱상태, 문항객체);
+      } catch (_) {}
+    }
+  }
+
+  async function 원격갤러리안전저장(새항목) {
+    const 정규항목 = 갤러리항목정규화(새항목);
+    if (!정규항목) return;
+    if (typeof 원격갤러리항목저장하기 === 'function') {
+      try {
+        await 원격갤러리항목저장하기(정규항목);
+      } catch (_) {}
+      try {
+        await 원격갤러리항목저장하기(현재방코드, 정규항목);
+      } catch (_) {}
+    }
+  }
+
   function 도형별학습량점수영역숨기기() {
     const 후보ID목록 = [
       '영역_도형별학습량점수',
@@ -191,11 +306,15 @@
   }
 
   function 주체키생성(단위, 번호) {
-    return `${단위}_${번호}`;
+    const 정규단위 = 단위정규화(단위);
+    const 정제번호 = Math.max(1, parseInt(번호, 10) || 1);
+    return `${정규단위}_${정제번호}`;
   }
 
   function 현재주체라벨가져오기(단위 = 앱상태.활동단위, 번호 = 앱상태.현재참여자번호) {
-    return 단위 === '모둠별' ? `${번호}모둠` : `${번호}번 학생`;
+    const 정규단위 = 단위정규화(단위);
+    const 정제번호 = Math.max(1, parseInt(번호, 10) || 1);
+    return 정규단위 === '모둠별' ? `${정제번호}모둠` : `${정제번호}번 학생`;
   }
 
   function 주체데이터보장(단위, 번호) {
@@ -207,11 +326,14 @@
         학습점수반영: { 원기둥: 0, 원뿔: 0, 구: 0 }
       };
     } else {
+      if (typeof 앱상태.참여자데이터[키].코인 !== 'number' || isNaN(앱상태.참여자데이터[키].코인)) {
+        앱상태.참여자데이터[키].코인 = 500;
+      }
       if (!앱상태.참여자데이터[키].학습카운트) {
         앱상태.참여자데이터[키].학습카운트 = 빈학습카운트생성();
       }
       도형목록.forEach((도형) => {
-        if (typeof 앱상태.참여자데이터[키].학습카운트[도형] !== 'object') {
+        if (typeof 앱상태.참여자데이터[키].학습카운트[도형] !== 'object' || !앱상태.참여자데이터[키].학습카운트[도형]) {
           const 기존합 = Number(앱상태.참여자데이터[키].학습카운트[도형]) || 0;
           앱상태.참여자데이터[키].학습카운트[도형] = { 물건: 기존합, 그림: 0, '3D': 0 };
         } else {
@@ -281,7 +403,7 @@
     const 모둠셀렉트 = document.getElementById('선택_동시참여모둠');
     if (!모둠셀렉트) return;
 
-    const 개인모드여부 = 앱상태.삼단계설정.활동단위 === '학생 개인별';
+    const 개인모드여부 = 단위정규화(앱상태.삼단계설정.활동단위) === '학생 개인별';
     모둠셀렉트.classList.toggle('hidden', !개인모드여부);
     if (!개인모드여부) return;
 
@@ -310,26 +432,28 @@
   }
 
   function 삼단계점수모둠합산여부() {
-    return 앱상태.활동단위 === '모둠별' && 앱상태.삼단계설정.활동단위 === '학생 개인별';
+    return 단위정규화(앱상태.활동단위) === '모둠별' && 단위정규화(앱상태.삼단계설정.활동단위) === '학생 개인별';
   }
 
   function 코인적립대상가져오기(단계구분, 제출단위, 번호, 제출객체 = null) {
+    const 정제번호 = Math.max(1, parseInt(번호, 10) || 1);
     if (단계구분 === 2) {
       return {
-        단위: 앱상태.활동단위,
-        번호: 번호
+        단위: 단위정규화(앱상태.활동단위),
+        번호: 정제번호
       };
     }
 
-    if (제출단위 === '모둠별') {
+    const 정규제출단위 = 단위정규화(제출단위);
+    if (정규제출단위 === '모둠별') {
       return {
         단위: '모둠별',
-        번호: 번호
+        번호: 정제번호
       };
     }
 
     if (삼단계점수모둠합산여부()) {
-      const 모둠번호 = (제출객체 && parseInt(제출객체.모둠번호, 10)) || 학생배정모둠가져오기(번호);
+      const 모둠번호 = (제출객체 && parseInt(제출객체.모둠번호, 10)) || 학생배정모둠가져오기(정제번호);
       return {
         단위: '모둠별',
         번호: 모둠번호
@@ -338,14 +462,17 @@
 
     return {
       단위: '학생 개인별',
-      번호: 번호
+      번호: 정제번호
     };
   }
 
   function 로컬저장하기() {
     앱상태.방코드 = 현재방코드;
     try {
-      const 경량갤러리 = 앱상태.수집갤러리.slice(-30);
+      const 경량갤러리 = (앱상태.수집갤러리 || [])
+        .map(갤러리항목정규화)
+        .filter(Boolean)
+        .slice(-30);
       localStorage.setItem(저장소키, JSON.stringify({
         ...앱상태,
         수집갤러리: 경량갤러리
@@ -362,11 +489,18 @@
       앱상태 = {
         ...앱상태,
         ...parsed,
+        활동단위: 단위정규화(parsed.활동단위 || 앱상태.활동단위),
         학생모둠배정: { ...앱상태.학생모둠배정, ...(parsed.학생모둠배정 || {}) },
         단계해금: { ...앱상태.단계해금, ...(parsed.단계해금 || {}) },
-        삼단계설정: { ...앱상태.삼단계설정, ...(parsed.삼단계설정 || {}) },
+        삼단계설정: {
+          ...앱상태.삼단계설정,
+          ...(parsed.삼단계설정 || {}),
+          활동단위: 단위정규화((parsed.삼단계설정 && parsed.삼단계설정.활동단위) || 앱상태.삼단계설정.활동단위)
+        },
         참여자데이터: parsed.참여자데이터 || {},
-        수집갤러리: Array.isArray(parsed.수집갤러리) ? parsed.수집갤러리 : []
+        수집갤러리: Array.isArray(parsed.수집갤러리)
+          ? parsed.수집갤러리.map(갤러리항목정규화).filter(Boolean)
+          : []
       };
       if (/^\d{6}$/.test(String(앱상태.방코드 || ''))) {
         현재방코드 = String(앱상태.방코드);
@@ -392,10 +526,8 @@
     const countParam = parseInt(params.get('수'), 10);
     const passParam = parseInt(params.get('기준'), 10);
 
-    if (unitParam === '모둠' || unitParam === '모둠별') {
-      앱상태.활동단위 = '모둠별';
-    } else if (unitParam === '개인' || unitParam === '학생 개인별') {
-      앱상태.활동단위 = '학생 개인별';
+    if (unitParam) {
+      앱상태.활동단위 = 단위정규화(unitParam);
     }
 
     if (!isNaN(countParam) && countParam >= 1 && countParam <= 40) {
@@ -424,9 +556,10 @@
 
   function 원격행참여자키변환(행) {
     if (!행) return null;
-    const 단위 = 행.unit_type === 'personal' ? '학생 개인별' : '모둠별';
-    const 번호 = parseInt(행.unit_key ?? 행.participant_no, 10) || 1;
-    const rawCounts = 행.learn_counts || 행.train_counts || {};
+    const rawUnit = 행.unit_type ?? 행.단위 ?? 행.unit ?? 'group';
+    const 단위 = 단위정규화(rawUnit);
+    const 번호 = Math.max(1, parseInt(행.unit_key ?? 행.participant_no ?? 행.번호 ?? 행.unitKey ?? 1, 10) || 1);
+    const rawCounts = 행.learn_counts || 행.train_counts || 행.학습카운트 || {};
     const 정규카운트 = 빈학습카운트생성();
     도형목록.forEach((도형) => {
       const src = rawCounts[도형];
@@ -436,10 +569,16 @@
         });
       }
     });
+    const 원격코인 = 행.score ?? 행.coins ?? 행.코인;
+    const 기존데이터 = 앱상태.참여자데이터[주체키생성(단위, 번호)];
+    const 최종코인 = (원격코인 !== undefined && 원격코인 !== null && !isNaN(Number(원격코인)))
+      ? Number(원격코인)
+      : (기존데이터 && typeof 기존데이터.코인 === 'number' ? 기존데이터.코인 : 500);
+
     return {
       키: 주체키생성(단위, 번호),
       데이터: {
-        코인: Number(행.score ?? 행.coins ?? 500),
+        코인: 최종코인,
         학습카운트: 정규카운트,
         학습점수반영: {
           원기둥: 학습장수구간점수계산(도형총학습장수가져오기({ 학습카운트: 정규카운트 }, '원기둥')),
@@ -451,20 +590,14 @@
   }
 
   function 원격갤러리항목변환(항목) {
-    if (!항목) return null;
-    return {
-      id: 항목.id,
-      주체라벨: 항목.author_name || 항목.participant_label || 항목.label || '참가자',
-      도형: 항목.shape_type || 항목.shape_name || '원기둥',
-      유형: 항목.source_type || 항목.data_type || '물건',
-      이미지DataURL: 항목.image_data
-    };
+    return 갤러리항목정규화(항목);
   }
 
   function 원격방메타적용(원격방) {
     if (!원격방) return;
-    if (원격방.unit_mode === 'personal') 앱상태.활동단위 = '학생 개인별';
-    else if (원격방.unit_mode === 'group') 앱상태.활동단위 = '모둠별';
+    if (원격방.unit_mode) {
+      앱상태.활동단위 = 단위정규화(원격방.unit_mode);
+    }
 
     if (typeof 원격방.group_count === 'number' && 원격방.group_count >= 1) {
       앱상태.모둠수 = 원격방.group_count;
@@ -490,11 +623,24 @@
           앱상태.학생모둠배정 = { ...앱상태.학생모둠배정, ...m.학생모둠배정 };
         }
         if (m.삼단계설정 && typeof m.삼단계설정 === 'object') {
-          앱상태.삼단계설정 = { ...앱상태.삼단계설정, ...m.삼단계설정 };
+          앱상태.삼단계설정 = {
+            ...앱상태.삼단계설정,
+            ...m.삼단계설정,
+            활동단위: 단위정규화(m.삼단계설정.활동단위 || 앱상태.삼단계설정.활동단위)
+          };
         }
       }
-      if (q.출제도형) {
-        삼단계현재문항 = q;
+      const 출제도형값 = q.출제도형 || q.shape_type || q.shape || q.도형;
+      const 문항이미지 = 이미지데이터정규화(q);
+      if (출제도형값 || 문항이미지) {
+        삼단계현재문항 = {
+          출제도형: 도형이름정규화(출제도형값),
+          이미지DataURL: 문항이미지,
+          출처라벨: q.출처라벨 || q.source_label || '수집 사진',
+          발표자번호: Math.max(1, parseInt(q.발표자번호 ?? q.turn_no ?? 1, 10) || 1),
+          발표자라벨: q.발표자라벨 || q.presenter_label || '',
+          동시제출목록: Array.isArray(q.동시제출목록) ? q.동시제출목록 : (Array.isArray(q.submissions) ? q.submissions : [])
+        };
       } else {
         삼단계현재문항 = null;
       }
@@ -503,13 +649,19 @@
 
   async function 원격데이터동기화() {
     if (typeof 원격방상태보장하기 === 'function') {
-      await 원격방상태보장하기(현재방코드, 앱상태);
+      try { await 원격방상태보장하기(현재방코드, 앱상태); } catch (_) {}
     }
 
-    const 원격방 = typeof 원격방상태불러오기 === 'function' ? await 원격방상태불러오기(현재방코드) : null;
+    let 원격방 = null;
+    if (typeof 원격방상태불러오기 === 'function') {
+      try { 원격방 = await 원격방상태불러오기(현재방코드); } catch (_) {}
+    }
     원격방메타적용(원격방);
 
-    const 원격참여자목록 = typeof 원격참가자목록불러오기 === 'function' ? await 원격참가자목록불러오기(현재방코드) : [];
+    let 원격참여자목록 = [];
+    if (typeof 원격참가자목록불러오기 === 'function') {
+      try { 원격참여자목록 = await 원격참가자목록불러오기(현재방코드); } catch (_) {}
+    }
     if (Array.isArray(원격참여자목록)) {
       원격참여자목록.forEach((행) => {
         const 변환 = 원격행참여자키변환(행);
@@ -519,11 +671,20 @@
       });
     }
 
-    const 원격갤러리 = typeof 원격갤러리불러오기 === 'function' ? await 원격갤러리불러오기(현재방코드) : [];
+    let 원격갤러리 = [];
+    if (typeof 원격갤러리불러오기 === 'function') {
+      try { 원격갤러리 = await 원격갤러리불러오기(현재방코드); } catch (_) {}
+    }
     if (Array.isArray(원격갤러리)) {
       const 변환목록 = 원격갤러리.map(원격갤러리항목변환).filter(Boolean).reverse();
       if (변환목록.length > 0) {
-        앱상태.수집갤러리 = 변환목록;
+        const 합집합맵 = new Map();
+        앱상태.수집갤러리.forEach((g) => {
+          const 정 = 갤러리항목정규화(g);
+          if (정) 합집합맵.set(정.id, 정);
+        });
+        변환목록.forEach((g) => 합집합맵.set(g.id, g));
+        앱상태.수집갤러리 = Array.from(합집합맵.values()).slice(-60);
       }
     }
 
@@ -638,9 +799,9 @@
   }
 
   function 자료유형자동선택(유형) {
-    현재자료유형 = 유형;
+    현재자료유형 = 유형이름정규화(유형);
     document.querySelectorAll('.버튼_자료유형선택').forEach((btn) => {
-      const active = btn.dataset.type === 유형;
+      const active = btn.dataset.type === 현재자료유형;
       btn.className = active
         ? '버튼_자료유형선택 py-1.5 px-2 rounded-lg font-bold bg-indigo-600 text-white'
         : '버튼_자료유형선택 py-1.5 px-2 rounded-lg font-bold bg-white text-slate-700 border border-slate-200';
@@ -831,17 +992,17 @@
   }
 
   function three도형변경(도형명) {
-    현재3D도형 = 도형명;
+    현재3D도형 = 도형이름정규화(도형명);
     document.querySelectorAll('.버튼_3D도형선택').forEach((btn) => {
-      btn.className = btn.dataset.shape3d === 도형명
+      btn.className = btn.dataset.shape3d === 현재3D도형
         ? '버튼_3D도형선택 px-2.5 py-1 bg-indigo-600 text-white text-xs font-bold rounded-lg'
         : '버튼_3D도형선택 px-2.5 py-1 bg-white text-slate-700 border border-slate-300 text-xs font-bold rounded-lg';
     });
     if (!threeMesh) return;
     threeMesh.geometry.dispose();
     threeMesh.material.dispose();
-    threeMesh.geometry = three지오메트리생성(도형명);
-    threeMesh.material = three재질생성(도형명);
+    threeMesh.geometry = three지오메트리생성(현재3D도형);
+    threeMesh.material = three재질생성(현재3D도형);
     three회전동기화();
     three크기적용(현재3D배율);
   }
@@ -921,6 +1082,22 @@
     ctx.fillStyle = '#0f172a';
     ctx.fillRect(0, 0, out.width, out.height);
 
+    if (입력소스모드 === '3D뷰어') {
+      const c3 = document.getElementById('캔버스_3D뷰어');
+      if (threeRenderer && threeScene && threeCamera) {
+        try {
+          three회전동기화();
+          threeRenderer.render(threeScene, threeCamera);
+        } catch (_) {}
+      }
+      if (c3) {
+        try {
+          ctx.drawImage(c3, 0, 0, out.width, out.height);
+          return out.toDataURL('image/jpeg', 0.72);
+        } catch (_) {}
+      }
+    }
+
     const src = 현재입력소스엘리먼트가져오기();
     if (src) {
       try {
@@ -950,6 +1127,7 @@
   }
 
   async function 도형샘플학습하기(도형명) {
+    const 정제도형 = 도형이름정규화(도형명);
     const 주체 = 현재주체데이터();
     const srcEl = 현재입력소스엘리먼트가져오기();
 
@@ -964,28 +1142,29 @@
       return;
     }
 
-    if (도형필수학습완료여부(주체, 도형명)) {
+    if (도형필수학습완료여부(주체, 정제도형)) {
       모달열기({
         아이콘: '✅',
-        제목: `${도형명} 필수 15장 완료`,
-        내용: `${도형명}은 물건 5장·그림 5장·3D 5장(총 15장)을 이미 완료했습니다. 추가 학습을 원하시면 15/30/50장 구간 보너스를 노려보세요!`,
+        제목: `${정제도형} 필수 15장 완료`,
+        내용: `${정제도형}은 물건 5장·그림 5장·3D 5장(총 15장)을 이미 완료했습니다. 추가 학습을 원하시면 15/30/50장 구간 보너스를 노려보세요!`,
         확인텍스트: '계속 추가 학습',
         취소텍스트: '닫기',
-        onConfirm: () => 도형샘플실제추가(도형명, srcEl, 주체)
+        onConfirm: () => 도형샘플실제추가(정제도형, srcEl, 주체)
       });
       return;
     }
 
-    await 도형샘플실제추가(도형명, srcEl, 주체);
+    await 도형샘플실제추가(정제도형, srcEl, 주체);
   }
 
   async function 도형샘플실제추가(도형명, srcEl, 주체) {
+    const 정제도형 = 도형이름정규화(도형명);
     let 학습성공 = false;
     if (AI준비완료) {
       try {
         const 임베딩 = 임베딩추출(srcEl);
         if (임베딩) {
-          knn분류기.addExample(임베딩, 도형명);
+          knn분류기.addExample(임베딩, 정제도형);
           임베딩.dispose();
           학습성공 = true;
         }
@@ -995,31 +1174,32 @@
       학습성공 = true;
     }
 
-    const 유형 = 현재자료유형;
-    주체.학습카운트[도형명][유형] = (주체.학습카운트[도형명][유형] || 0) + 1;
-    도형학습점수동기화(주체, 도형명);
+    const 유형 = 유형이름정규화(현재자료유형);
+    주체.학습카운트[정제도형][유형] = (주체.학습카운트[정제도형][유형] || 0) + 1;
+    도형학습점수동기화(주체, 정제도형);
 
     const 스냅샷 = 현재화면스냅샷DataURL();
-    const 새항목 = {
+    const 라벨 = 현재주체라벨가져오기();
+    const 새항목 = 갤러리항목정규화({
       id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-      주체라벨: 현재주체라벨가져오기(),
-      도형: 도형명,
+      주체라벨: 라벨,
+      도형: 정제도형,
       유형,
       이미지DataURL: 스냅샷
-    };
-    앱상태.수집갤러리.push(새항목);
-    if (앱상태.수집갤러리.length > 60) {
-      앱상태.수집갤러리 = 앱상태.수집갤러리.slice(-60);
+    });
+    if (새항목) {
+      앱상태.수집갤러리.push(새항목);
+      if (앱상태.수집갤러리.length > 60) {
+        앱상태.수집갤러리 = 앱상태.수집갤러리.slice(-60);
+      }
     }
 
     로컬저장하기();
     전체UI갱신();
 
-    if (typeof 원격참여자저장하기 === 'function') {
-      await 원격참여자저장하기(앱상태.활동단위, 앱상태.현재참여자번호, 주체);
-    }
-    if (typeof 원격갤러리항목저장하기 === 'function') {
-      await 원격갤러리항목저장하기(새항목);
+    await 원격참여자안전저장(앱상태.활동단위, 앱상태.현재참여자번호, 주체);
+    if (새항목) {
+      await 원격갤러리안전저장(새항목);
     }
   }
 
@@ -1036,7 +1216,7 @@
           const res = await knn분류기.predictClass(임베딩, 3);
           임베딩.dispose();
           const conf = Math.round(((res.confidences && res.confidences[res.label]) || 0.75) * 100);
-          return { label: res.label, confidence: Math.max(55, Math.min(99, conf)) };
+          return { label: 도형이름정규화(res.label), confidence: Math.max(55, Math.min(99, conf)) };
         }
       } catch (_) {}
     }
@@ -1188,7 +1368,7 @@
     const 컨테이너 = document.getElementById('영역_2단계순위목록');
     if (!컨테이너) return;
 
-    const 단위 = 앱상태.활동단위;
+    const 단위 = 단위정규화(앱상태.활동단위);
     const 최대 = 단위 === '모둠별' ? 앱상태.모둠수 : 앱상태.학생수;
     const 목록 = [];
     for (let i = 1; i <= 최대; i++) {
@@ -1213,7 +1393,7 @@
   }
 
   function 친구도형갤러리모달열기() {
-    const 항목들 = (앱상태.수집갤러리 || []).slice().reverse();
+    const 항목들 = (앱상태.수집갤러리 || []).map(갤러리항목정규화).filter(Boolean).reverse();
     const 요약 = 항목들.length > 0
       ? `총 ${항목들.length}장의 도형 사진이 모여 있습니다.\n최근 촬영: ${항목들.slice(0, 6).map((g) => `${g.주체라벨}(${g.도형}·${g.유형})`).join(', ')}`
       : '아직 수집된 도형 사진이 없습니다.';
@@ -1296,7 +1476,8 @@
   }
 
   function 삼단계이유체크박스렌더(도형명) {
-    const 기준목록 = 교과서정의기준[도형명] || [];
+    const 정제도형 = 도형이름정규화(도형명);
+    const 기준목록 = 교과서정의기준[정제도형] || [];
     const 단상컨테이너 = document.getElementById('목록_교과서이유체크박스');
     const 자리컨테이너 = document.getElementById('목록_자리학생이유체크');
 
@@ -1319,31 +1500,56 @@
     }
   }
 
-  async function 삼단계문제출제하기(출제도형) {
-    const 후보군 = 앱상태.수집갤러리.filter((g) => g.도형 === 출제도형);
-    let 선택자료 = null;
+  function 수집갤러리중에서사진가져오기(출제도형) {
+    const 정제도형 = 도형이름정규화(출제도형);
+    const 정규목록 = (앱상태.수집갤러리 || []).map(갤러리항목정규화).filter(Boolean);
+    const 도형일치 = 정규목록.filter((g) => g.도형 === 정제도형);
+    const 풀 = 도형일치.length > 0 ? 도형일치 : 정규목록;
+    if (풀.length > 0) {
+      return 풀[Math.floor(Math.random() * 풀.length)];
+    }
+    return null;
+  }
 
-    if (후보군.length > 0) {
-      선택자료 = 후보군[Math.floor(Math.random() * 후보군.length)];
-    } else {
+  async function 삼단계문제출제하기(출제도형) {
+    const 정제도형 = 도형이름정규화(출제도형);
+    if (typeof 원격갤러리불러오기 === 'function') {
+      try {
+        const 원격갤 = await 원격갤러리불러오기(현재방코드);
+        if (Array.isArray(원격갤) && 원격갤.length > 0) {
+          const 변환 = 원격갤.map(원격갤러리항목변환).filter(Boolean);
+          const 맵 = new Map();
+          앱상태.수집갤러리.forEach((x) => {
+            const j = 갤러리항목정규화(x);
+            if (j) 맵.set(j.id, j);
+          });
+          변환.forEach((x) => 맵.set(x.id, x));
+          앱상태.수집갤러리 = Array.from(맵.values()).slice(-60);
+        }
+      } catch (_) {}
+    }
+
+    let 선택자료 = 수집갤러리중에서사진가져오기(정제도형);
+    if (!선택자료) {
       const 기본색상 = { 원기둥: '%2310b981', 원뿔: '%23f59e0b', 구: '%230ea5e9' };
-      const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='400' height='260'><rect width='100%25' height='100%25' fill='%230f172a'/><text x='50%25' y='46%25' dominant-baseline='middle' text-anchor='middle' fill='${기본색상[출제도형] || '%23ffffff'}' font-size='36' font-family='sans-serif' font-weight='bold'>${출제도형} 샘플</text><text x='50%25' y='62%25' dominant-baseline='middle' text-anchor='middle' fill='%23cbd5e1' font-size='16' font-family='sans-serif'>교과서 정의 기준으로 O/X 판정</text></svg>`;
+      const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='400' height='260'><rect width='100%25' height='100%25' fill='%230f172a'/><text x='50%25' y='46%25' dominant-baseline='middle' text-anchor='middle' fill='${기본색상[정제도형] || '%23ffffff'}' font-size='36' font-family='sans-serif' font-weight='bold'>${정제도형} 샘플</text><text x='50%25' y='62%25' dominant-baseline='middle' text-anchor='middle' fill='%23cbd5e1' font-size='16' font-family='sans-serif'>교과서 정의 기준으로 O/X 판정</text></svg>`;
       선택자료 = {
         주체라벨: '기본 샘플',
-        도형: 출제도형,
+        도형: 정제도형,
         유형: '샘플',
         이미지DataURL: `data:image/svg+xml;utf8,${svg}`
       };
     }
 
-    const 단위 = 앱상태.삼단계설정.활동단위;
+    const 단위 = 단위정규화(앱상태.삼단계설정.활동단위);
     const 최대 = 단위 === '모둠별' ? 앱상태.모둠수 : 앱상태.학생수;
-    const 순서번호 = ((앱상태.삼단계설정.현재순서번호 - 1) % 최대) + 1;
+    const 순서번호 = ((Math.max(1, parseInt(앱상태.삼단계설정.현재순서번호, 10) || 1) - 1) % 최대) + 1;
     const 발표자라벨 = 현재주체라벨가져오기(단위, 순서번호);
 
     삼단계현재문항 = {
-      출제도형,
+      출제도형: 정제도형,
       이미지DataURL: 선택자료.이미지DataURL,
+      image_data: 선택자료.이미지DataURL,
       출처라벨: `${선택자료.주체라벨} · ${선택자료.유형}`,
       발표자번호: 순서번호,
       발표자라벨,
@@ -1351,17 +1557,18 @@
     };
 
     삼단계원격문항반영();
-    if (typeof 원격방상태저장하기 === 'function') {
-      await 원격방상태저장하기(앱상태, 삼단계현재문항);
-    }
+    await 원격방안전저장(삼단계현재문항);
   }
 
   function 삼단계원격문항반영() {
     if (!삼단계현재문항) return;
+    const 문항이미지 = 이미지데이터정규화(삼단계현재문항);
+    const 문항도형 = 도형이름정규화(삼단계현재문항.출제도형 || 삼단계현재문항.shape_type || 삼단계현재문항.도형);
+
     const imgEl = document.getElementById('이미지_3단계문제');
     const 대기El = document.getElementById('안내_3단계이미지대기');
-    if (imgEl && 삼단계현재문항.이미지DataURL) {
-      imgEl.src = 삼단계현재문항.이미지DataURL;
+    if (imgEl && 문항이미지) {
+      imgEl.src = 문항이미지;
       imgEl.classList.remove('hidden');
     }
     if (대기El) {
@@ -1371,11 +1578,11 @@
     const 유형배지 = document.getElementById('배지_3단계문제유형');
     const 출처텍스트 = document.getElementById('텍스트_3단계자료출처');
     const 발표자라벨El = document.getElementById('라벨_단상발표자');
-    if (유형배지) 유형배지.textContent = `출제 도형: ${삼단계현재문항.출제도형}`;
-    if (출처텍스트) 출처텍스트.textContent = `출처: ${삼단계현재문항.출처라벨}`;
+    if (유형배지) 유형배지.textContent = `출제 도형: ${문항도형}`;
+    if (출처텍스트) 출처텍스트.textContent = `출처: ${삼단계현재문항.출처라벨 || '수집 사진'}`;
     if (발표자라벨El) 발표자라벨El.textContent = 삼단계현재문항.발표자라벨 || '참가자';
 
-    const 단위 = 앱상태.삼단계설정.활동단위;
+    const 단위 = 단위정규화(앱상태.삼단계설정.활동단위);
     const 최대 = 단위 === '모둠별' ? 앱상태.모둠수 : 앱상태.학생수;
     const 진행문항 = (앱상태.삼단계설정.현재순서진행문항 || 0) + 1;
     const 진행배지 = document.getElementById('배지_3단계진행상황');
@@ -1384,7 +1591,7 @@
         `현재 차례: ${삼단계현재문항.발표자라벨 || ''} (${진행문항} / ${앱상태.삼단계설정.문항수}문항 · 총 ${최대}${단위 === '모둠별' ? '모둠' : '명'})`;
     }
 
-    삼단계이유체크박스렌더(삼단계현재문항.출제도형);
+    삼단계이유체크박스렌더(문항도형);
     삼단계단상선택OX = null;
     document.getElementById('영역_3단계교과서이유')?.classList.add('hidden');
     document.getElementById('영역_3단계교사채점')?.classList.add('hidden');
@@ -1420,33 +1627,31 @@
   async function 삼단계교사채점완료(단상정답여부) {
     if (!삼단계현재문항) return;
 
-    const 단위 = 앱상태.삼단계설정.활동단위;
-    const 단상번호 = 삼단계현재문항.발표자번호;
-    const 실제정답OX = 삼단계단상선택OX ? (단상정답여부 ? 삼단계단상선택OX : (삼단계단상선택OX === 'O' ? 'X' : 'O')) : 'O';
+    const 단위 = 단위정규화(앱상태.삼단계설정.활동단위);
+    const 단상번호 = Math.max(1, parseInt(삼단계현재문항.발표자번호, 10) || 1);
+    const 실제정답OX = 삼단계단상선택OX
+      ? (단상정답여부 ? 삼단계단상선택OX : (삼단계단상선택OX === 'O' ? 'X' : 'O'))
+      : 'O';
 
     if (단상정답여부) {
       const 단상대상 = 코인적립대상가져오기(3, 단위, 단상번호);
       const 발표주체 = 주체데이터보장(단상대상.단위, 단상대상.번호);
-      발표주체.코인 += 20;
-      if (typeof 원격참여자저장하기 === 'function') {
-        await 원격참여자저장하기(단상대상.단위, 단상대상.번호, 발표주체);
-      }
+      발표주체.코인 = Number(발표주체.코인 ?? 500) + 20;
+      await 원격참여자안전저장(단상대상.단위, 단상대상.번호, 발표주체);
     }
 
     let 보너스획득자 = [];
-    for (const 제출 of 삼단계현재문항.동시제출목록) {
+    for (const 제출 of (삼단계현재문항.동시제출목록 || [])) {
       if (제출.선택OX === 실제정답OX) {
         const 자리대상 = 코인적립대상가져오기(3, 단위, 제출.번호, 제출);
         const 참여주체 = 주체데이터보장(자리대상.단위, 자리대상.번호);
-        참여주체.코인 += 10;
+        참여주체.코인 = Number(참여주체.코인 ?? 500) + 10;
         보너스획득자.push(
           삼단계점수모둠합산여부()
             ? `${제출.번호}번→${자리대상.번호}모둠`
             : 제출.주체라벨
         );
-        if (typeof 원격참여자저장하기 === 'function') {
-          await 원격참여자저장하기(자리대상.단위, 자리대상.번호, 참여주체);
-        }
+        await 원격참여자안전저장(자리대상.단위, 자리대상.번호, 참여주체);
       }
     }
 
@@ -1462,10 +1667,7 @@
     document.getElementById('이미지_3단계문제')?.classList.add('hidden');
     document.getElementById('안내_3단계이미지대기')?.classList.remove('hidden');
 
-    로컬저장하기();
-    if (typeof 원격방상태저장하기 === 'function') {
-      await 원격방상태저장하기(앱상태, null);
-    }
+    await 원격방안전저장(null);
     전체UI갱신();
 
     모달열기({
@@ -1477,8 +1679,22 @@
     });
   }
 
-  function 삼단계최종순위공개() {
-    const 합산모둠단위 = 삼단계점수모둠합산여부() || 앱상태.삼단계설정.활동단위 === '모둠별';
+  async function 삼단계최종순위공개() {
+    if (typeof 원격참가자목록불러오기 === 'function') {
+      try {
+        const 원격참여자목록 = await 원격참가자목록불러오기(현재방코드);
+        if (Array.isArray(원격참여자목록)) {
+          원격참여자목록.forEach((행) => {
+            const 변환 = 원격행참여자키변환(행);
+            if (변환) {
+              앱상태.참여자데이터[변환.키] = 변환.데이터;
+            }
+          });
+        }
+      } catch (_) {}
+    }
+
+    const 합산모둠단위 = 삼단계점수모둠합산여부() || 단위정규화(앱상태.삼단계설정.활동단위) === '모둠별';
     const 단위 = 합산모둠단위 ? '모둠별' : '학생 개인별';
     const 최대 = 단위 === '모둠별' ? 앱상태.모둠수 : 앱상태.학생수;
     const 목록 = [];
@@ -1487,7 +1703,7 @@
       const d = 주체데이터보장(단위, i);
       목록.push({
         라벨: 현재주체라벨가져오기(단위, i),
-        코인: d.코인
+        코인: Number(d.코인 ?? 500)
       });
     }
     목록.sort((a, b) => b.코인 - a.코인);
@@ -1543,7 +1759,7 @@
     방코드표시갱신();
     도형별학습량점수영역숨기기();
 
-    const 단위 = 앱상태.활동단위;
+    const 단위 = 단위정규화(앱상태.활동단위);
     const 최대번호 = 단위 === '모둠별' ? 앱상태.모둠수 : 앱상태.학생수;
     if (앱상태.현재참여자번호 > 최대번호) 앱상태.현재참여자번호 = 1;
 
@@ -1598,7 +1814,6 @@
       }
     }
 
-    // 3단계가 열렸을 때 학생 화면에 '3단계가 열렸어요' 버튼 표시
     let 삼단계열림배너 = document.getElementById('배너_3단계열렸어요');
     const 삼단계안내노출가능 = 앱상태.단계해금.삼단계 && 앱상태.현재단계 !== 3 && !일단계QR접속고정;
     if (삼단계안내노출가능) {
@@ -1633,12 +1848,11 @@
       그리드12?.classList.add('hidden');
       패널3?.classList.remove('hidden');
 
-      // 학생 화면에서는 단상 발표자 판정 및 교사 출제 버튼 바 숨김
       document.getElementById('패널_3단계교사판정')?.classList.add('hidden');
       const 출제버튼첫번째 = document.querySelector('.버튼_3단계도형출제');
       출제버튼첫번째?.closest('.bg-slate-50')?.classList.add('hidden');
 
-      const 삼단위 = 앱상태.삼단계설정.활동단위 || 앱상태.활동단위;
+      const 삼단위 = 단위정규화(앱상태.삼단계설정.활동단위 || 앱상태.활동단위);
       const 삼최대 = 삼단위 === '모둠별' ? 앱상태.모둠수 : 앱상태.학생수;
       const 동시셀렉트 = document.getElementById('선택_동시참여자');
       if (동시셀렉트) {
@@ -1979,15 +2193,12 @@
 
         const 대상 = 코인적립대상가져오기(2, 앱상태.활동단위, 앱상태.현재참여자번호);
         const 주체 = 주체데이터보장(대상.단위, 대상.번호);
-        주체.코인 += 100;
-        if (대상.단위 === 앱상태.활동단위 && 대상.번호 === 앱상태.현재참여자번호) {
+        주체.코인 = Number(주체.코인 ?? 500) + 100;
+        if (대상.단위 === 단위정규화(앱상태.활동단위) && 대상.번호 === 앱상태.현재참여자번호) {
           const 코인El = document.getElementById('표시_무역코인');
           if (코인El) 코인El.textContent = `${주체.코인} 코인`;
         }
-        로컬저장하기();
-        if (typeof 원격참여자저장하기 === 'function') {
-          await 원격참여자저장하기(대상.단위, 대상.번호, 주체);
-        }
+        await 원격참여자안전저장(대상.단위, 대상.번호, 주체);
       };
     }
 
@@ -2002,15 +2213,12 @@
 
         const 대상 = 코인적립대상가져오기(2, 앱상태.활동단위, 앱상태.현재참여자번호);
         const 주체 = 주체데이터보장(대상.단위, 대상.번호);
-        주체.코인 -= 50;
-        if (대상.단위 === 앱상태.활동단위 && 대상.번호 === 앱상태.현재참여자번호) {
+        주체.코인 = Number(주체.코인 ?? 500) - 50;
+        if (대상.단위 === 단위정규화(앱상태.활동단위) && 대상.번호 === 앱상태.현재참여자번호) {
           const 코인El = document.getElementById('표시_무역코인');
           if (코인El) 코인El.textContent = `${주체.코인} 코인`;
         }
-        로컬저장하기();
-        if (typeof 원격참여자저장하기 === 'function') {
-          await 원격참여자저장하기(대상.단위, 대상.번호, 주체);
-        }
+        await 원격참여자안전저장(대상.단위, 대상.번호, 주체);
       };
     }
 
@@ -2040,7 +2248,7 @@
     const 동시참여자Select = document.getElementById('선택_동시참여자');
     if (동시참여자Select) {
       동시참여자Select.onchange = (e) => {
-        if (앱상태.삼단계설정.활동단위 === '학생 개인별') {
+        if (단위정규화(앱상태.삼단계설정.활동단위) === '학생 개인별') {
           동시참여모둠셀렉트갱신(parseInt(e.target.value, 10) || 1, true);
         }
       };
@@ -2072,8 +2280,8 @@
     if (자리OBtn) {
       자리OBtn.onclick = async () => {
         if (!삼단계현재문항) return;
-        const 번호 = parseInt(document.getElementById('선택_동시참여자')?.value, 10);
-        const 단위 = 앱상태.삼단계설정.활동단위;
+        const 번호 = Math.max(1, parseInt(document.getElementById('선택_동시참여자')?.value, 10) || 1);
+        const 단위 = 단위정규화(앱상태.삼단계설정.활동단위);
         const 대상모둠번호 = 단위 === '학생 개인별'
           ? (parseInt(document.getElementById('선택_동시참여모둠')?.value, 10) || 학생배정모둠가져오기(번호))
           : 번호;
@@ -2081,7 +2289,7 @@
           ? `${번호}번 학생 (${대상모둠번호}모둠)`
           : 현재주체라벨가져오기(단위, 번호);
 
-        삼단계현재문항.동시제출목록 = 삼단계현재문항.동시제출목록.filter((x) => x.번호 !== 번호);
+        삼단계현재문항.동시제출목록 = (삼단계현재문항.동시제출목록 || []).filter((x) => x.번호 !== 번호);
         삼단계현재문항.동시제출목록.push({
           번호,
           모둠번호: 대상모둠번호,
@@ -2091,9 +2299,7 @@
         });
         document.getElementById('영역_자리학생이유')?.classList.add('hidden');
         동시제출목록갱신();
-        if (typeof 원격방상태저장하기 === 'function') {
-          await 원격방상태저장하기(앱상태, 삼단계현재문항);
-        }
+        await 원격방안전저장(삼단계현재문항);
       };
     }
 
@@ -2109,8 +2315,8 @@
     if (자리X확정Btn) {
       자리X확정Btn.onclick = async () => {
         if (!삼단계현재문항) return;
-        const 번호 = parseInt(document.getElementById('선택_동시참여자')?.value, 10);
-        const 단위 = 앱상태.삼단계설정.활동단위;
+        const 번호 = Math.max(1, parseInt(document.getElementById('선택_동시참여자')?.value, 10) || 1);
+        const 단위 = 단위정규화(앱상태.삼단계설정.활동단위);
         const 대상모둠번호 = 단위 === '학생 개인별'
           ? (parseInt(document.getElementById('선택_동시참여모둠')?.value, 10) || 학생배정모둠가져오기(번호))
           : 번호;
@@ -2119,7 +2325,7 @@
           : 현재주체라벨가져오기(단위, 번호);
         const 체크된이유 = Array.from(document.querySelectorAll('.체크_자리학생이유:checked')).map((el) => el.value);
 
-        삼단계현재문항.동시제출목록 = 삼단계현재문항.동시제출목록.filter((x) => x.번호 !== 번호);
+        삼단계현재문항.동시제출목록 = (삼단계현재문항.동시제출목록 || []).filter((x) => x.번호 !== 번호);
         삼단계현재문항.동시제출목록.push({
           번호,
           모둠번호: 대상모둠번호,
@@ -2129,9 +2335,7 @@
         });
         document.getElementById('영역_자리학생이유')?.classList.add('hidden');
         동시제출목록갱신();
-        if (typeof 원격방상태저장하기 === 'function') {
-          await 원격방상태저장하기(앱상태, 삼단계현재문항);
-        }
+        await 원격방안전저장(삼단계현재문항);
       };
     }
 
@@ -2190,17 +2394,35 @@
       await 원격데이터동기화();
       if (typeof 원격실시간구독시작 === 'function') {
         원격실시간구독시작(현재방코드, {
-          onRoomUpdate: (원격방) => {
+          onRoomUpdate: async (원격방) => {
             if (!원격방) return;
             if (Number(원격방.stage) >= 3) {
               일단계QR접속고정 = false;
             }
             원격방메타적용(원격방);
+            if (typeof 원격참가자목록불러오기 === 'function') {
+              try {
+                const 행목록 = await 원격참가자목록불러오기(현재방코드);
+                if (Array.isArray(행목록)) {
+                  행목록.forEach((행) => {
+                    const 변환 = 원격행참여자키변환(행);
+                    if (변환) 앱상태.참여자데이터[변환.키] = 변환.데이터;
+                  });
+                }
+              } catch (_) {}
+            }
             로컬저장하기();
             전체UI갱신();
             if (앱상태.현재단계 === 3 && 삼단계현재문항) {
               삼단계원격문항반영();
             }
+          },
+          onParticipantUpdate: (행) => {
+            const 변환 = 원격행참여자키변환(행);
+            if (!변환) return;
+            앱상태.참여자데이터[변환.키] = 변환.데이터;
+            로컬저장하기();
+            전체UI갱신();
           },
           onGalleryInsert: (항목) => {
             const 변환 = 원격갤러리항목변환(항목);
