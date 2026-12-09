@@ -336,13 +336,13 @@
 
     const 라벨 = String(
       항목.participant_label ||
+      항목.author_name ||
       항목.주체라벨 ||
       항목.label ||
       '참가자'
     );
     const 키 = String(
       항목.participant_key ||
-      항목.주체키 ||
       라벨
     );
 
@@ -741,7 +741,6 @@
       unit_type: unitType,
       unit_key: unitKey,
       display_name: displayName,
-      assigned_group: 참가자데이터.assigned_group ?? 참가자데이터.배정모둠 ?? null,
       score: Number(참가자데이터.score ?? 참가자데이터.코인 ?? 500),
       learn_counts: 참가자데이터.learn_counts ?? 참가자데이터.학습카운트 ?? {},
       updated_at: new Date().toISOString()
