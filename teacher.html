@@ -22,9 +22,18 @@
           <p class="text-xs text-slate-200">배포 설정 · 학습 자료 모아보기 · 3단계 전환 & QR 발급</p>
         </div>
       </div>
-      <a id="링크_학생화면이동" href="./index.html" class="bg-slate-800 hover:bg-slate-700 text-white text-xs sm:text-sm font-bold px-4 py-2 rounded-xl transition">
-        🎒 학생 화면 열기
-      </a>
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="bg-slate-800 border border-slate-700 px-3 py-1.5 rounded-xl flex items-center gap-2 text-xs sm:text-sm">
+          <span class="text-slate-300 font-medium">방 코드</span>
+          <span id="표시_교사방코드" class="font-black tracking-wider text-amber-300">-</span>
+          <button id="버튼_새방코드발급" type="button" class="ml-1 px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition">
+            🔄 새 방 코드 발급
+          </button>
+        </div>
+        <a id="링크_학생화면이동" href="./index.html" class="bg-slate-800 hover:bg-slate-700 text-white text-xs sm:text-sm font-bold px-4 py-2 rounded-xl transition">
+          🎒 학생 화면 열기
+        </a>
+      </div>
     </div>
   </header>
 
