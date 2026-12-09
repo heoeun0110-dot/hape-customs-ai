@@ -160,20 +160,29 @@
         group_count: s.모둠수 ?? s.group_count,
         pass_score: s.통과기준선 ?? s.pass_score
       };
+
+      const 메타정보 = {
+        학생수: s.학생수 ?? 24,
+        모둠별학생배정사용: !!s.모둠별학생배정사용,
+        학생모둠배정: s.학생모둠배정 || {},
+        삼단계설정: s.삼단계설정 || { 활동단위: s.활동단위 || '모둠별', 문항수: 2, 현재순서번호: 1, 현재순서진행문항: 0 }
+      };
+
       if (상태패치또는문항 !== undefined && (상태패치또는문항 === null || typeof 상태패치또는문항 === 'object')) {
-        if (
-          상태패치또는문항 === null ||
-          '출제도형' in 상태패치또는문항 ||
-          '동시제출목록' in 상태패치또는문항 ||
-          'current_question' in 상태패치또는문항
-        ) {
-          패치.current_question =
-            상태패치또는문항 && 상태패치또는문항.current_question !== undefined
-              ? 상태패치또는문항.current_question
-              : (상태패치또는문항 || null);
+        if (상태패치또는문항 === null) {
+          패치.current_question = { _roomMeta: 메타정보 };
+        } else if ('출제도형' in 상태패치또는문항 || '동시제출목록' in 상태패치또는문항) {
+          패치.current_question = { ...상태패치또는문항, _roomMeta: 메타정보 };
+        } else if (상태패치또는문항.current_question !== undefined) {
+          패치.current_question = 상태패치또는문항.current_question
+            ? { ...상태패치또는문항.current_question, _roomMeta: 메타정보 }
+            : { _roomMeta: 메타정보 };
         } else {
           Object.assign(패치, 상태패치또는문항);
+          패치.current_question = { ...(s.삼단계현재문항 || {}), _roomMeta: 메타정보 };
         }
+      } else {
+        패치.current_question = { ...(s.삼단계현재문항 || {}), _roomMeta: 메타정보 };
       }
     } else {
       패치 = 상태패치또는문항 || {};

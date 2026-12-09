@@ -446,33 +446,53 @@
     };
   }
 
+  function 원격방메타적용(원격방) {
+    if (!원격방) return;
+    if (원격방.unit_mode === 'personal') 앱상태.활동단위 = '학생 개인별';
+    else if (원격방.unit_mode === 'group') 앱상태.활동단위 = '모둠별';
+
+    if (typeof 원격방.group_count === 'number' && 원격방.group_count >= 1) {
+      앱상태.모둠수 = 원격방.group_count;
+    }
+    if (typeof 원격방.pass_score === 'number' && 원격방.pass_score >= 1) {
+      앱상태.통과기준선 = 원격방.pass_score;
+    }
+    if (Number(원격방.stage) >= 2) {
+      앱상태.단계해금.이단계 = true;
+    }
+    if (Number(원격방.stage) >= 3) {
+      앱상태.단계해금.이단계 = true;
+      앱상태.단계해금.삼단계 = true;
+    }
+
+    const q = 원격방.current_question;
+    if (q && typeof q === 'object') {
+      if (q._roomMeta) {
+        const m = q._roomMeta;
+        if (typeof m.학생수 === 'number' && m.학생수 >= 1) 앱상태.학생수 = m.학생수;
+        if (typeof m.모둠별학생배정사용 === 'boolean') 앱상태.모둠별학생배정사용 = m.모둠별학생배정사용;
+        if (m.학생모둠배정 && typeof m.학생모둠배정 === 'object') {
+          앱상태.학생모둠배정 = { ...앱상태.학생모둠배정, ...m.학생모둠배정 };
+        }
+        if (m.삼단계설정 && typeof m.삼단계설정 === 'object') {
+          앱상태.삼단계설정 = { ...앱상태.삼단계설정, ...m.삼단계설정 };
+        }
+      }
+      if (q.출제도형) {
+        삼단계현재문항 = q;
+      } else {
+        삼단계현재문항 = null;
+      }
+    }
+  }
+
   async function 원격데이터동기화() {
     if (typeof 원격방상태보장하기 === 'function') {
       await 원격방상태보장하기(현재방코드, 앱상태);
     }
 
     const 원격방 = typeof 원격방상태불러오기 === 'function' ? await 원격방상태불러오기(현재방코드) : null;
-    if (원격방) {
-      if (원격방.unit_mode === 'personal') 앱상태.활동단위 = '학생 개인별';
-      else if (원격방.unit_mode === 'group') 앱상태.활동단위 = '모둠별';
-
-      if (typeof 원격방.group_count === 'number' && 원격방.group_count >= 1) {
-        앱상태.모둠수 = 원격방.group_count;
-      }
-      if (typeof 원격방.pass_score === 'number' && 원격방.pass_score >= 1) {
-        앱상태.통과기준선 = 원격방.pass_score;
-      }
-      if (Number(원격방.stage) >= 2) {
-        앱상태.단계해금.이단계 = true;
-      }
-      if (Number(원격방.stage) >= 3) {
-        앱상태.단계해금.이단계 = true;
-        앱상태.단계해금.삼단계 = true;
-      }
-      if (원격방.current_question) {
-        삼단계현재문항 = 원격방.current_question;
-      }
-    }
+    원격방메타적용(원격방);
 
     const 원격참여자목록 = typeof 원격참가자목록불러오기 === 'function' ? await 원격참가자목록불러오기(현재방코드) : [];
     if (Array.isArray(원격참여자목록)) {
@@ -1354,7 +1374,7 @@
     document.getElementById('영역_3단계교과서이유')?.classList.add('hidden');
     document.getElementById('영역_3단계교사채점')?.classList.add('hidden');
     document.getElementById('영역_자리학생이유')?.classList.add('hidden');
-    document.getElementById('패널_3단계교사판정')?.classList.remove('hidden');
+    document.getElementById('패널_3단계교사판정')?.classList.add('hidden');
 
     동시제출목록갱신();
   }
@@ -1587,29 +1607,35 @@
       그리드12?.classList.add('hidden');
       패널3?.classList.remove('hidden');
 
-      const 삼단위 = 앱상태.삼단계설정.활동단위;
+      // 학생 화면에서는 단상 발표자 판정 및 교사 출제 버튼 바 숨김
+      document.getElementById('패널_3단계교사판정')?.classList.add('hidden');
+      const 출제버튼첫번째 = document.querySelector('.버튼_3단계도형출제');
+      출제버튼첫번째?.closest('.bg-slate-50')?.classList.add('hidden');
+
+      const 삼단위 = 앱상태.삼단계설정.활동단위 || 앱상태.활동단위;
       const 삼최대 = 삼단위 === '모둠별' ? 앱상태.모둠수 : 앱상태.학생수;
       const 동시셀렉트 = document.getElementById('선택_동시참여자');
       if (동시셀렉트) {
+        const 이전선택번호 = parseInt(동시셀렉트.value, 10) || (삼단위 === 앱상태.활동단위 ? 앱상태.현재참여자번호 : 1);
+        const 유지번호 = 이전선택번호 >= 1 && 이전선택번호 <= 삼최대 ? 이전선택번호 : 1;
         동시셀렉트.innerHTML = '';
         for (let i = 1; i <= 삼최대; i++) {
           const opt = document.createElement('option');
           opt.value = i;
           opt.textContent = 현재주체라벨가져오기(삼단위, i);
+          if (i === 유지번호) opt.selected = true;
           동시셀렉트.appendChild(opt);
         }
+        동시참여모둠셀렉트갱신(유지번호);
+      } else {
+        동시참여모둠셀렉트갱신(1);
       }
-      동시참여모둠셀렉트갱신(1);
+
       if (삼단계현재문항) {
         삼단계원격문항반영();
       } else {
         동시제출목록갱신();
       }
-    } else {
-      그리드12?.classList.remove('hidden');
-      패널3?.classList.add('hidden');
-      패널1?.classList.toggle('hidden', 앱상태.현재단계 !== 1);
-      패널2?.classList.toggle('hidden', 앱상태.현재단계 !== 2);
     }
 
     const 원기둥완료 = 도형필수학습완료여부(주체, '원기둥');
@@ -2128,25 +2154,12 @@
         원격실시간구독시작(현재방코드, {
           onRoomUpdate: (원격방) => {
             if (!원격방) return;
-            if (원격방.unit_mode === 'personal') 앱상태.활동단위 = '학생 개인별';
-            else if (원격방.unit_mode === 'group') 앱상태.활동단위 = '모둠별';
-            if (typeof 원격방.group_count === 'number' && 원격방.group_count >= 1) {
-              앱상태.모둠수 = 원격방.group_count;
-            }
-            if (typeof 원격방.pass_score === 'number' && 원격방.pass_score >= 1) {
-              앱상태.통과기준선 = 원격방.pass_score;
-            }
-            if (Number(원격방.stage) >= 2) 앱상태.단계해금.이단계 = true;
-            if (Number(원격방.stage) >= 3) {
-              앱상태.단계해금.이단계 = true;
-              앱상태.단계해금.삼단계 = true;
-            }
-            if (원격방.current_question) {
-              삼단계현재문항 = 원격방.current_question;
-              if (앱상태.현재단계 === 3) 삼단계원격문항반영();
-            }
+            원격방메타적용(원격방);
             로컬저장하기();
             전체UI갱신();
+            if (앱상태.현재단계 === 3 && 삼단계현재문항) {
+              삼단계원격문항반영();
+            }
           },
           onParticipantUpdate: (행) => {
             const 변환 = 원격행참여자키변환(행);
