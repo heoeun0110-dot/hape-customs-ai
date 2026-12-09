@@ -328,20 +328,31 @@
       항목 = arg2;
     }
 
-    const imgData = 항목 && (항목.image_data || 항목.이미지DataURL);
+    const imgData = 항목 && (항목.image_data || 항목.이미지DataURL || 항목.imageData);
     if (!client || !코드 || !imgData) return null;
 
     await 원격방상태보장하기(코드);
 
+    const 라벨 = String(
+      항목.participant_label ||
+      항목.author_name ||
+      항목.주체라벨 ||
+      항목.label ||
+      '참가자'
+    );
+    const 키 = String(
+      항목.participant_key ||
+      항목.주체키 ||
+      라벨
+    );
+
     const 페이로드 = {
       room_code: 코드,
-      shape_type: 항목.shape_type || 항목.도형 || '원기둥',
-      source_type: 항목.source_type || 항목.유형 || 항목.출처 || '물건',
-      label: 항목.label || 항목.라벨 || `${항목.도형 || '도형'} 샘플`,
-      author_name: 항목.author_name || 항목.주체라벨 || 항목.작성자 || null,
-      group_name: 항목.group_name || 항목.모둠 || null,
-      image_data: imgData,
-      created_at: new Date().toISOString()
+      participant_key: 키,
+      participant_label: 라벨,
+      shape_name: 항목.shape_name || 항목.shape_type || 항목.도형 || '원기둥',
+      data_type: 항목.data_type || 항목.source_type || 항목.유형 || '물건',
+      image_data: imgData
     };
 
     const { data, error } = await client
