@@ -206,31 +206,41 @@
       return;
     }
 
-    if (!window.QRCode) {
-      box.innerHTML = '<span class="text-xs text-slate-400">QR 라이브러리를 불러오는 중입니다.</span>';
-      return;
-    }
+    // 1차 시도: qrcode.js 라이브러리
+    if (window.QRCode) {
+      try {
+        const level =
+          (window.QRCode.CorrectLevel && (window.QRCode.CorrectLevel.L || window.QRCode.CorrectLevel.M)) ||
+          undefined;
 
-    try {
-      box.innerHTML = '';
-      const level =
-        (window.QRCode.CorrectLevel && (window.QRCode.CorrectLevel.L || window.QRCode.CorrectLevel.M)) ||
-        undefined;
+        const options = {
+          text: qrText,
+          width: 150,
+          height: 150
+        };
+        if (level !== undefined) {
+          options.correctLevel = level;
+        }
 
-      const options = {
-        text: qrText,
-        width: 150,
-        height: 150
-      };
-      if (level !== undefined) {
-        options.correctLevel = level;
+        new QRCode(box, options);
+        return;
+      } catch (err) {
+        console.warn('qrcodejs 렌더링 예외(폴백으로 전환):', err);
+        box.innerHTML = '';
       }
-
-      new QRCode(box, options);
-    } catch (err) {
-      console.error('QR 생성 중 예외 발생:', err, 'url:', qrText);
-      box.innerHTML = '<span class="text-xs text-rose-600 font-bold">QR 생성 중 오류가 발생했습니다.</span>';
     }
+
+    // 2차 폴백: 외부 QR 이미지 생성 API 사용
+    const img = document.createElement('img');
+    img.src = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(qrText)}`;
+    img.alt = '접속 QR 코드';
+    img.width = 150;
+    img.height = 150;
+    img.className = 'w-[150px] h-[150px] object-contain rounded-lg';
+    img.onerror = () => {
+      box.innerHTML = '<span class="text-xs text-rose-600 font-bold">QR 생성 중 오류가 발생했습니다.</span>';
+    };
+    box.appendChild(img);
   }
   
 
